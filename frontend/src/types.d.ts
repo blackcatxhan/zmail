@@ -13,7 +13,6 @@ interface Mailbox {
   lastAccessed: number;
   ipAddress?: string;
   isProtected?: boolean;
-  forwardTo?: string[];
   webhookUrl?: string;
 }
 

@@ -358,7 +358,6 @@ app.put('/api/mailboxes/:address/settings', async c => {
     const body = (await c.req.json()) as {
       password?: string | null;
       removePassword?: boolean;
-      forwardTo?: string[];
       webhookUrl?: string | null;
     };
 
@@ -375,28 +374,6 @@ app.put('/api/mailboxes/:address/settings', async c => {
       nextPasswordHash = await hashMailboxPassword(record.address, body.password.trim());
     }
 
-    let nextForwardTo: string[] | undefined = undefined;
-    if (body.forwardTo !== undefined) {
-      if (!Array.isArray(body.forwardTo)) {
-        return c.json({ success: false, error: 'Invalid forwardTo list' }, 400);
-      }
-      const cleaned = Array.from(
-        new Set(body.forwardTo.map(e => String(e).trim().toLowerCase()).filter(Boolean))
-      );
-      if (cleaned.length > 5) {
-        return c.json(
-          { success: false, error: 'Maximum 5 forwarding email addresses allowed' },
-          400
-        );
-      }
-      for (const emailAddr of cleaned) {
-        if (!isValidEmailAddress(emailAddr)) {
-          return c.json({ success: false, error: `Invalid email address: ${emailAddr}` }, 400);
-        }
-      }
-      nextForwardTo = cleaned;
-    }
-
     let nextWebhookUrl: string | null | undefined = undefined;
     if (body.webhookUrl !== undefined) {
       const trimmedUrl = typeof body.webhookUrl === 'string' ? body.webhookUrl.trim() : '';
@@ -408,7 +385,6 @@ app.put('/api/mailboxes/:address/settings', async c => {
 
     const updated = await updateMailboxSettings(c.env.DB, record.address, {
       passwordHash: nextPasswordHash,
-      forwardTo: nextForwardTo,
       webhookUrl: nextWebhookUrl,
     });
 

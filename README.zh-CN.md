@@ -48,7 +48,7 @@
   - HTML 邮件使用沙箱 `iframe` 隔离渲染，防止 XSS。
 - **高效收信与通知**：
   - **一键识别并复制 OTP / 验证码**。
-  - **多邮箱转发**（最多 5 个目标邮箱）及 **Webhook 通知**（支持 Discord、Telegram 与自定义 JSON）。
+  - **Webhook 通知**（支持 Discord、Telegram 与自定义 JSON），自动推送主题、摘要和验证码。
   - **实时提醒**：标签页未读角标、提示音开关与**桌面推送通知**。
   - **收件箱搜索**、**HTML / 纯文本切换**、复制内容、下载 **`.eml`**、附件预览与下载、**二维码**分享、**深色模式**及**快捷键**（`R`、`C`、`N`、`/`、`Esc`、`?`）。
 
@@ -66,7 +66,6 @@ ZMAIL 由 **前端**（Cloudflare Pages）与 **后端 Worker**（Cloudflare Wor
    - 部署命令（Deploy command）：`yarn deploy`（或 `npx wrangler deploy`）
 3. 创建 **D1 数据库**（如 `temp-mail`），绑定变量名为 **`DB`**，并更新 `worker/wrangler.toml` 中的 `database_id`。
 4. 在 Cloudflare 控制台配置 **Email Routing**，将域名邮件路由到您的 Worker。
-5. *（可选）* 如需通过 Resend API 作为邮件转发备选方案，可配置环境变量 `RESEND_API_KEY` 与 `RESEND_FROM`。
 
 ### 2. 部署前端到 Cloudflare Pages
 

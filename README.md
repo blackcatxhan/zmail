@@ -48,7 +48,7 @@
   - Cô lập nội dung email HTML trong `iframe` sandbox nhằm ngăn chặn XSS.
 - **Tiện ích đọc thư & thông báo**:
   - **Tự động nhận diện mã OTP / mã xác minh** và sao chép chỉ với 1 click.
-  - **Chuyển tiếp email** tự động tới nhiều địa chỉ đích (tối đa 5 email) và hỗ trợ **Webhook** (Discord, Telegram, JSON tùy chỉnh).
+  - **Webhook thông báo** tự động đẩy tiêu đề, nội dung ngắn và mã OTP sang Discord, Telegram hoặc endpoint JSON tùy chỉnh.
   - **Thông báo thư mới**: hiện số thư chưa đọc trên tiêu đề tab, chuông âm thanh và **Thông báo đẩy Desktop** (Browser Notification API).
   - **Tìm kiếm nhanh** theo người gửi / tiêu đề, chuyển chế độ **HTML / Văn bản thuần**, sao chép nội dung, tải tệp **`.eml`**, xem trước & tải tệp đính kèm.
   - **Mã QR** chia sẻ địa chỉ email nhanh trên điện thoại, **Chế độ Sáng / Tối (Dark Mode)** và **Phím tắt** (`R`, `C`, `N`, `/`, `Esc`, `?`).
@@ -67,7 +67,6 @@ ZMAIL gồm 2 phần tách biệt: **Frontend** (Cloudflare Pages) và **Worker 
    - Lệnh triển khai (Deploy command): `yarn deploy` (hoặc `npx wrangler deploy`)
 3. Tạo **D1 Database** (ví dụ `temp-mail`) và gắn binding với tên biến **`DB`**. Cập nhật `database_id` trong `worker/wrangler.toml`.
 4. Cấu hình **Email Routing** trong Cloudflare Dashboard để định tuyến email gửi tới tên miền của bạn vào Worker.
-5. *(Tùy chọn)* Thêm secret `RESEND_API_KEY` và `RESEND_FROM` nếu muốn hỗ trợ fallback chuyển tiếp email qua Resend API.
 
 ### 2. Triển khai Frontend lên Cloudflare Pages
 

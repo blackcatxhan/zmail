@@ -27,9 +27,7 @@
     "success": "成功",
     "failed": "失败",
     "unknown": "未知",
-    "empty": "暂无数据",
-    "github": "GitHub",
-    "reportIssue": "反馈问题"
+    "empty": "暂无数据"
   },
   "mailbox": {
     "createRandom": "创建随机邮箱",
@@ -82,9 +80,6 @@
     "unlockDescription": "请输入 PIN 或密码以访问 {{address}}",
     "unlockButton": "解锁",
     "wrongPassword": "PIN 或密码错误",
-    "forwardToLabel": "转发邮件至（最多 5 个邮箱）",
-    "forwardToPlaceholder": "email1@gmail.com, email2@gmail.com",
-    "forwardToHint": "使用逗号或换行分隔多个地址，收到的邮件将自动转发。",
     "webhookLabel": "通知 Webhook（Discord / Telegram / URL）",
     "webhookPlaceholder": "https://discord.com/api/webhooks/... 或 https://api.telegram.org/bot.../sendMessage?chat_id=...",
     "webhookHint": "自动将主题、摘要和验证码推送到 Discord、Telegram 或自定义 JSON 接口。",

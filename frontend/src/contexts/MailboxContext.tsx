@@ -40,7 +40,6 @@ interface MailboxContextType {
   updateCurrentMailboxSettings: (settings: {
     password?: string;
     removePassword?: boolean;
-    forwardTo?: string[];
     webhookUrl?: string;
   }) => Promise<{ success: boolean; error?: string }>;
   lockedAddress: string | null;
@@ -430,7 +429,6 @@ export const MailboxProvider: React.FC<MailboxProviderProps> = ({ children }) =>
     async (settings: {
       password?: string;
       removePassword?: boolean;
-      forwardTo?: string[];
       webhookUrl?: string;
     }): Promise<{ success: boolean; error?: string }> => {
       const current = mailboxRef.current;

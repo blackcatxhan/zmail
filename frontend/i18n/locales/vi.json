@@ -27,9 +27,7 @@
     "success": "Thành công",
     "failed": "Thất bại",
     "unknown": "Không xác định",
-    "empty": "Không có dữ liệu",
-    "github": "GitHub",
-    "reportIssue": "Báo lỗi / Góp ý"
+    "empty": "Không có dữ liệu"
   },
   "mailbox": {
     "createRandom": "Tạo hộp thư ngẫu nhiên",
@@ -82,9 +80,6 @@
     "unlockDescription": "Nhập mã PIN hoặc mật khẩu để truy cập {{address}}",
     "unlockButton": "Mở khóa",
     "wrongPassword": "Mã PIN hoặc mật khẩu không đúng",
-    "forwardToLabel": "Chuyển tiếp email tới (tối đa 5 email)",
-    "forwardToPlaceholder": "email1@gmail.com, email2@gmail.com",
-    "forwardToHint": "Phân tách nhiều địa chỉ bằng dấu phẩy hoặc xuống dòng. Email gửi tới hộp thư này sẽ tự động chuyển tiếp.",
     "webhookLabel": "Webhook thông báo (Discord / Telegram / URL)",
     "webhookPlaceholder": "https://discord.com/api/webhooks/... hoặc https://api.telegram.org/bot.../sendMessage?chat_id=...",
     "webhookHint": "Tự động đẩy tiêu đề, nội dung ngắn và mã OTP sang Discord, Telegram hoặc endpoint JSON tùy chỉnh.",

@@ -44,16 +44,6 @@ const Header: React.FC<HeaderProps> = ({
             >
               <ThemeToggle />
               <LanguageSwitcher />
-              <a
-                href="https://github.com/blackcatxhan/zmail"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-8 h-8 flex items-center justify-center rounded-md transition-all duration-200 hover:bg-primary/20 hover:text-primary hover:scale-110"
-                aria-label="GitHub"
-                title="GitHub"
-              >
-                <i className="fab fa-github text-base"></i>
-              </a>
             </div>
           </div>
         </div>

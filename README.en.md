@@ -48,7 +48,7 @@
   - Sandboxed `iframe` rendering for untrusted HTML emails to prevent XSS.
 - **Productivity & Notifications**:
   - **1-click OTP / verification code detection** directly in the inbox and email view.
-  - **Multi-email forwarding** (up to 5 destination addresses) and **Webhook notifications** (Discord, Telegram, custom JSON).
+  - **Webhook notifications** (Discord, Telegram, custom JSON) pushing subject, snippet, and extracted OTP codes.
   - **Real-time alerts**: Unread count in browser tab title, chime sound toggle, and **Desktop Notifications**.
   - **Inbox search**, **HTML / Plain Text** toggle, copy content, **`.eml` download**, inline attachment preview, **QR Code** sharing, **Dark Mode**, and **Keyboard Shortcuts** (`R`, `C`, `N`, `/`, `Esc`, `?`).
 
@@ -66,7 +66,6 @@ ZMAIL consists of two independent services: **Frontend** (Cloudflare Pages) and 
    - Deploy command: `yarn deploy` (or `npx wrangler deploy`)
 3. Create a **D1 Database** (e.g., `temp-mail`) and bind it with the variable name **`DB`**. Update `database_id` in `worker/wrangler.toml`.
 4. Configure **Email Routing** in the Cloudflare Dashboard to route incoming domain emails to your Worker.
-5. *(Optional)* Add `RESEND_API_KEY` and `RESEND_FROM` secrets to enable Resend API forwarding fallback.
 
 ### 2. Deploy Frontend to Cloudflare Pages
 

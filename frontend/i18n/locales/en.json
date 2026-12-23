@@ -27,9 +27,7 @@
     "success": "Success",
     "failed": "Failed",
     "unknown": "Unknown",
-    "empty": "No data",
-    "github": "GitHub",
-    "reportIssue": "Report Issue"
+    "empty": "No data"
   },
   "mailbox": {
     "createRandom": "Create Random Mailbox",
@@ -82,9 +80,6 @@
     "unlockDescription": "Enter the PIN or password to access {{address}}",
     "unlockButton": "Unlock",
     "wrongPassword": "Incorrect PIN or password",
-    "forwardToLabel": "Forward emails to (up to 5 addresses)",
-    "forwardToPlaceholder": "email1@gmail.com, email2@gmail.com",
-    "forwardToHint": "Separate multiple addresses with commas or new lines. Incoming emails will be forwarded automatically.",
     "webhookLabel": "Notification Webhook (Discord / Telegram / URL)",
     "webhookPlaceholder": "https://discord.com/api/webhooks/... or https://api.telegram.org/bot.../sendMessage?chat_id=...",
     "webhookHint": "Automatically pushes subject, snippet, and OTP code to Discord, Telegram, or a custom JSON endpoint.",

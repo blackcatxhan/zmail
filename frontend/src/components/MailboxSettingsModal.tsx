@@ -12,9 +12,6 @@ const MailboxSettingsModal: React.FC<MailboxSettingsModalProps> = ({ onClose }) 
 
   const [pin, setPin] = useState('');
   const [removePin, setRemovePin] = useState(false);
-  const [forwardToText, setForwardToText] = useState(
-    (mailbox?.forwardTo || []).join(', ')
-  );
   const [webhookUrl, setWebhookUrl] = useState(mailbox?.webhookUrl || '');
   const [isSaving, setIsSaving] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -33,15 +30,9 @@ const MailboxSettingsModal: React.FC<MailboxSettingsModalProps> = ({ onClose }) 
     e.preventDefault();
     setLocalError(null);
 
-    const forwardList = forwardToText
-      .split(/[\s,;]+/)
-      .map(s => s.trim())
-      .filter(Boolean);
-
     setIsSaving(true);
     const result = await updateCurrentMailboxSettings({
       ...(removePin ? { removePassword: true } : pin.trim() ? { password: pin.trim() } : {}),
-      forwardTo: forwardList,
       webhookUrl: webhookUrl.trim(),
     });
     setIsSaving(false);
@@ -125,23 +116,6 @@ const MailboxSettingsModal: React.FC<MailboxSettingsModalProps> = ({ onClose }) 
                 <span>{t('mailbox.removePin')}</span>
               </label>
             )}
-          </div>
-
-          {/* Multi-email Forwarding */}
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium flex items-center gap-1.5">
-              <i className="fas fa-share text-xs text-muted-foreground"></i>
-              {t('mailbox.forwardToLabel')}
-            </label>
-            <textarea
-              rows={2}
-              value={forwardToText}
-              onChange={e => setForwardToText(e.target.value)}
-              disabled={isSaving}
-              placeholder={t('mailbox.forwardToPlaceholder')}
-              className="w-full px-3 py-2 text-sm border rounded-md bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-            <p className="text-xs text-muted-foreground">{t('mailbox.forwardToHint')}</p>
           </div>
 
           {/* Webhook (Discord / Telegram / Custom URL) */}

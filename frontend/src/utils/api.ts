@@ -263,7 +263,6 @@ export const updateMailboxSettings = async (
   settings: {
     password?: string;
     removePassword?: boolean;
-    forwardTo?: string[];
     webhookUrl?: string;
   }
 ) => {

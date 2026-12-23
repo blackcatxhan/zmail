@@ -65,17 +65,6 @@ export async function handleEmail(message: any, env: Env): Promise<void> {
     }
   }
 
-  // Forward email to configured destination addresses (1..N)
-  if (mailbox.forwardTo && mailbox.forwardTo.length > 0) {
-    await forwardIncomingEmail(message, env, mailbox.forwardTo, {
-      from: fromName ? `${fromName} <${fromAddress}>` : fromAddress,
-      to: rawRecipient || mailboxAddress,
-      subject: email.subject || '(No Subject)',
-      text: email.text || '',
-      html: email.html || '',
-    });
-  }
-
   // Send webhook notification (Discord / Telegram / custom JSON)
   if (mailbox.webhookUrl && isValidWebhookUrl(mailbox.webhookUrl)) {
     await dispatchWebhook(mailbox.webhookUrl, {
@@ -87,47 +76,6 @@ export async function handleEmail(message: any, env: Env): Promise<void> {
       receivedAt: savedEmail.receivedAt,
     });
   }
-}
-
-async function forwardIncomingEmail(
-  message: any,
-  env: Env,
-  targets: string[],
-  info: { from: string; to: string; subject: string; text: string; html: string }
-): Promise<void> {
-  await Promise.allSettled(
-    targets.map(async target => {
-      try {
-        if (typeof message.forward === 'function') {
-          await message.forward(target);
-          return;
-        }
-      } catch (err) {
-        console.error(`Cloudflare message.forward failed for ${target}:`, err);
-      }
-
-      // Optional fallback via Resend API when RESEND_API_KEY is configured
-      if (env.RESEND_API_KEY) {
-        const fromHeader = env.RESEND_FROM || info.to;
-        await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${env.RESEND_API_KEY}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: fromHeader,
-            to: [target],
-            subject: `[Fwd] ${info.subject}`,
-            text: `Forwarded from ${info.to}\nOriginal From: ${info.from}\n\n${info.text}`,
-            html: info.html
-              ? `<p><em>Forwarded from ${info.to} | Original From: ${info.from}</em></p><hr/>${info.html}`
-              : undefined,
-          }),
-        });
-      }
-    })
-  );
 }
 
 async function dispatchWebhook(
