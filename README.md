@@ -1,236 +1,137 @@
-# <div align="center">🚀 ZMAIL - 24小时临时邮箱服务</div>
-
 <div align="center">
-  <p>
-    <a href="./README.en.md">English</a> | <strong>简体中文</strong>
-  </p>
 
-  <p>如果这个项目对您有帮助，请考虑给它一个 ⭐️ Star ⭐️，这将是对我最大的鼓励！</p>
-  
-  <img src="frontend/public/favicon.svg" alt="ZMAIL Logo" width="120" height="120" style="background-color: #4f46e5; padding: 20px; border-radius: 12px; margin: 20px 0;">
-  
-  <h3>💌 安全、简单、即用即走的临时邮箱服务</h3>
+# ZMAIL - Dịch vụ Email Ẩn Danh 24h
 
-  <p>
-    <a href="https://mail.mdzz.uk" target="_blank"><strong>🌐 在线体验</strong></a> •
-    <a href="#功能特点"><strong>✨ 功能特点</strong></a> •
-    <a href="#快速部署"><strong>🚀 快速部署</strong></a> •
-    <a href="#本地开发"><strong>💻 本地开发</strong></a> •
-    <a href="#技术栈"><strong>🔧 技术栈</strong></a>
-  </p>
-  
-  <div style="display: flex; gap: 10px; justify-content: center; margin: 25px 0;">
-    <a href="https://dash.cloudflare.com/" target="_blank">
-      <img src="https://img.shields.io/badge/Cloudflare-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Cloudflare" />
-    </a>
-  </div>
-</div>
+<p>
+  <strong>Tiếng Việt</strong> | <a href="./README.en.md">English</a> | <a href="./README.zh-CN.md">简体中文</a>
+</p>
 
----
+<img src="frontend/public/favicon.svg" alt="ZMAIL Logo" width="110" height="110" />
 
-## 📹 视频教程
+<h3>Dịch vụ email tạm thời an toàn, nhanh gọn, bảo vệ quyền riêng tư chạy trên Cloudflare</h3>
 
-<div align="center">
-  <a href="https://youtu.be/domoWldyXrc?si=9l3JN5AbtiaTS3_L" target="_blank">
-    <img src="https://img.shields.io/badge/观看_YouTube_视频教程-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube 视频教程" width="250" />
+<p>
+  <a href="#tính-năng-nổi-bật"><strong>Tính năng</strong></a> •
+  <a href="#triển-khai-nhanh"><strong>Triển khai</strong></a> •
+  <a href="#phát-triển-cục-bộ"><strong>Phát triển cục bộ</strong></a> •
+  <a href="#công-nghệ-sử-dụng"><strong>Công nghệ</strong></a> •
+  <a href="#ghi-nhận-đóng-góp"><strong>Ghi nhận đóng góp</strong></a>
+</p>
+
+<p>
+  <a href="https://github.com/blackcatxhan/zmail">
+    <img src="https://img.shields.io/github/stars/blackcatxhan/zmail?style=social" alt="GitHub Stars" />
   </a>
-</div>
-
-<div style="background-color: #2d2d2d; color: #ffffff; padding: 15px; border-radius: 5px; margin: 15px 0;">
-  <p>📺 完整视频教程包含以下内容：</p>
-  <ol>
-    <li>项目介绍与功能演示</li>
-    <li>前端部署到 Cloudflare Pages 的详细步骤</li>
-    <li>后端部署到 Cloudflare Workers 的详细步骤</li>
-    <li>配置 Cloudflare Email 路由</li>
-    <li>设置环境变量与数据库</li>
-  </ol>
-  <p>👉 <a href="https://youtu.be/domoWldyXrc?si=9l3JN5AbtiaTS3_L" target="_blank" style="color: #4f46e5;">点击此处观看完整视频教程</a></p>
-</div>
-
----
-
-## ✨ 功能特点
-
-<div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 20px 0;">
-  <div>
-    <h4>✨ 即时创建</h4>
-    <p>无需注册，立即获得一个临时邮箱地址</p>
-  </div>
-  <div>
-    <h4>🔒 隐私保护</h4>
-    <p>保护您的真实邮箱，避免垃圾邮件和信息泄露</p>
-  </div>
-  <div>
-    <h4>⚡ 高速接收</h4>
-    <p>实时接收邮件，无需刷新页面</p>
-  </div>
-  <div>
-    <h4>🌐 全球可用</h4>
-    <p>基于Cloudflare构建，全球边缘网络加速</p>
-  </div>
-  <div>
-    <h4>🔄 自动刷新</h4>
-    <p>自动检查新邮件，确保不错过任何重要信息</p>
-  </div>
-  <div>
-    <h4>📱 响应式设计</h4>
-    <p>完美适配各种设备，从手机到桌面</p>
-  </div>
-</div>
-
----
-
-## 🚀 快速部署
-
-ZMAIL 由前端和后端两部分组成，需要分别部署：
-
-### 🖥️ 前端部署步骤
-
-<div align="center">
-  <h3>1️⃣ 部署前端到 Cloudflare Pages</h3>
-  <a href="https://dash.cloudflare.com/?to=/:account/pages/new/import-git" target="_blank">
-    <img src="https://img.shields.io/badge/部署前端到_Cloudflare_Pages-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Deploy Frontend to Cloudflare Pages" width="300" />
+  <a href="https://github.com/blackcatxhan/zmail/issues">
+    <img src="https://img.shields.io/github/issues/blackcatxhan/zmail" alt="GitHub Issues" />
   </a>
-</div>
-
-<div style="background-color: #2d2d2d; color: #ffffff; padding: 15px; border-radius: 5px; margin: 15px 0;">
-  <ol>
-    <li>点击"部署前端到 Cloudflare Pages"按钮</li>
-    <li>连接您的GitHub账户并选择导入此仓库</li>
-    <li>设置构建配置:
-      <ul>
-        <li>构建命令: <code>yarn build</code></li>
-        <li>构建输出目录: <code>dist</code></li>
-        <li>根目录（高级）-> 路径: <code>frontend</code></li>
-      </ul>
-    </li>
-    <li>配置环境变量:
-      <ul>
-        <li><code>VITE_API_BASE_URL</code>: 您的Worker API基础URL (例如: <code>https://api.mdzz.uk</code>)</li>
-         <li><code>VITE_EMAIL_DOMAIN</code>: 您的域名 (例如: <code>mdzz.uk</code>)</li>
-      </ul>
-    </li>
-    <li>点击"保存并部署"</li>
-  </ol>
-</div>
-
-### ⚙️ 后端部署步骤
-
-<div align="center">
-  <h3>2️⃣ 部署后端到 Cloudflare Workers</h3>
-  <a href="https://dash.cloudflare.com/?to=/:account/workers/new" target="_blank">
-    <img src="https://img.shields.io/badge/部署后端到_Cloudflare_Workers-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Deploy Backend to Cloudflare Workers" width="300" />
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" />
   </a>
-</div>
+</p>
 
-<div style="background-color: #2d2d2d; color: #ffffff; padding: 15px; border-radius: 5px; margin: 15px 0;">
-  <ol>
-    <li>点击"部署后端到 Cloudflare Workers"按钮</li>
-    <li>连接您的GitHub账户并选择导入此仓库</li>
-    <li>设置构建配置:
-      <ul>
-        <li>部署命令: <code>yarn deploy</code></li>
-        <li>高级设置 -> 根目录: <code>/worker</code></li>
-      </ul>
-    </li>
-    <li>配置D1数据库:
-      <ul>
-        <li>创建一个D1数据库 (例如: <code>mail_db</code>)</li>
-        <li>将其绑定到您的Worker (绑定名称: <code>DB</code>)</li>
-      </ul>
-    </li>
-    <li>配置Email路由:
-      <ul>
-        <li>在Cloudflare控制面板中设置Email路由，将邮件转发到您的Worker</li>
-      </ul>
-    </li>
-    <li>点击"部署"</li>
-  </ol>
 </div>
 
 ---
 
-## 💻 本地开发
+## Tính năng nổi bật
 
-### 🎨 前端开发
+- **Đa ngôn ngữ (mặc định Tiếng Việt)**: Hỗ trợ đầy đủ Tiếng Việt, Tiếng Anh và Tiếng Trung giản thể, tự động lưu lựa chọn người dùng.
+- **Tạo & mở lại hộp thư linh hoạt**:
+  - Tạo nhanh địa chỉ ngẫu nhiên hoặc tùy chỉnh theo ý muốn, không cần đăng ký.
+  - Tự động mở lại hộp thư đã tồn tại nếu còn hạn và hỗ trợ truy cập trực tiếp qua liên kết (`/m/<địa-chỉ>`).
+  - **Lịch sử hộp thư gần đây**: Lưu tối đa 10 hộp thư còn hạn trên trình duyệt để chuyển đổi chỉ với 1 click.
+  - **Gia hạn +24h** và đồng hồ đếm ngược thời gian còn lại theo thời gian thực.
+- **Bảo vệ hộp thư & Chống spam**:
+  - Tùy chọn khóa hộp thư bằng **mã PIN / mật khẩu** (băm SHA-256 theo từng hộp thư) kèm **chống brute-force** (tối đa 8 lần nhập sai / 10 phút).
+  - **Rate Limiting theo IP** ngay trên Cloudflare Worker + D1 để bảo vệ hệ thống nhiều người dùng.
+  - Cô lập nội dung email HTML trong `iframe` sandbox nhằm ngăn chặn XSS.
+- **Tiện ích đọc thư & thông báo**:
+  - **Tự động nhận diện mã OTP / mã xác minh** và sao chép chỉ với 1 click.
+  - **Chuyển tiếp email** tự động tới nhiều địa chỉ đích (tối đa 5 email) và hỗ trợ **Webhook** (Discord, Telegram, JSON tùy chỉnh).
+  - **Thông báo thư mới**: hiện số thư chưa đọc trên tiêu đề tab, chuông âm thanh và **Thông báo đẩy Desktop** (Browser Notification API).
+  - **Tìm kiếm nhanh** theo người gửi / tiêu đề, chuyển chế độ **HTML / Văn bản thuần**, sao chép nội dung, tải tệp **`.eml`**, xem trước & tải tệp đính kèm.
+  - **Mã QR** chia sẻ địa chỉ email nhanh trên điện thoại, **Chế độ Sáng / Tối (Dark Mode)** và **Phím tắt** (`R`, `C`, `N`, `/`, `Esc`, `?`).
 
-<div style="background-color: #2d2d2d; color: #ffffff; padding: 15px; border-radius: 5px; margin: 15px 0;">
+---
+
+## Triển khai nhanh
+
+ZMAIL gồm 2 phần tách biệt: **Frontend** (Cloudflare Pages) và **Worker Backend** (Cloudflare Workers + D1 + Email Routing).
+
+### 1. Triển khai Backend lên Cloudflare Workers
+
+1. Truy cập [Cloudflare Workers](https://dash.cloudflare.com/?to=/:account/workers/new) và kết nối repository GitHub của bạn.
+2. Cấu hình build:
+   - Thư mục gốc (Root directory): `worker`
+   - Lệnh triển khai (Deploy command): `yarn deploy` (hoặc `npx wrangler deploy`)
+3. Tạo **D1 Database** (ví dụ `temp-mail`) và gắn binding với tên biến **`DB`**. Cập nhật `database_id` trong `worker/wrangler.toml`.
+4. Cấu hình **Email Routing** trong Cloudflare Dashboard để định tuyến email gửi tới tên miền của bạn vào Worker.
+5. *(Tùy chọn)* Thêm secret `RESEND_API_KEY` và `RESEND_FROM` nếu muốn hỗ trợ fallback chuyển tiếp email qua Resend API.
+
+### 2. Triển khai Frontend lên Cloudflare Pages
+
+1. Truy cập [Cloudflare Pages](https://dash.cloudflare.com/?to=/:account/pages/new/import-git) và chọn repository này.
+2. Cấu hình build:
+   - Thư mục gốc (Root directory): `frontend`
+   - Lệnh build (Build command): `npm run build` (hoặc `yarn build`)
+   - Thư mục đầu ra (Output directory): `dist`
+3. Thêm biến môi trường:
+   - `VITE_API_BASE_URL`: URL API của Worker (ví dụ `https://api.example.com`)
+   - `VITE_EMAIL_DOMAIN`: Tên miền nhận email của bạn (ví dụ `example.com`)
+4. Lưu và triển khai.
+
+---
+
+## Phát triển cục bộ
+
+### Frontend
 
 ```bash
-# 进入前端目录
 cd frontend
-
-# 安装依赖
-yarn install
-
-# 启动开发服务器
-yarn dev
+npm install
+cp .env.example .env
+npm run dev
 ```
 
-</div>
-
-### ⚙️ Worker开发
-
-<div style="background-color: #2d2d2d; color: #ffffff; padding: 15px; border-radius: 5px; margin: 15px 0;">
+### Worker
 
 ```bash
-# 进入worker目录
 cd worker
-
-# 安装依赖
-yarn install
-
-# 构建预览
-yarn build
-
-# 部署到 cloudflare
-yarn deploy
+npm install
+npm run dev
 ```
 
-</div>
+Kiểm tra build & kiểu dữ liệu:
+
+```bash
+# Kiểm tra TypeScript cho worker
+cd worker && npm run check
+
+# Build production cho frontend
+cd frontend && npm run build
+```
 
 ---
 
-## 🔧 技术栈
+## Công nghệ sử dụng
 
-<div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin: 20px 0;">
-  <div>
-    <h3>🎨 前端</h3>
-    <ul>
-      <li><strong>React</strong> - 用户界面库</li>
-      <li><strong>TypeScript</strong> - 类型安全的JavaScript超集</li>
-      <li><strong>Tailwind CSS</strong> - 实用优先的CSS框架</li>
-      <li><strong>Vite</strong> - 现代前端构建工具</li>
-    </ul>
-  </div>
-  <div>
-    <h3>⚙️ 后端</h3>
-    <ul>
-      <li><strong>Cloudflare Workers</strong> - 边缘计算平台</li>
-      <li><strong>Cloudflare D1</strong> - 边缘SQL数据库</li>
-      <li><strong>Cloudflare Email Workers</strong> - 邮件处理服务</li>
-    </ul>
-  </div>
-</div>
+- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, React Router, i18next, qrcode
+- **Backend**: Cloudflare Workers, Hono, Cloudflare D1, Cloudflare Email Workers, postal-mime
 
 ---
 
-## 👥 贡献指南
+## Đóng góp & Phản hồi
 
-欢迎提交Pull Request或Issue来改进这个项目！
+Mọi ý tưởng cải tiến, báo lỗi hoặc Pull Request đều được hoan nghênh tại [GitHub Issues](https://github.com/blackcatxhan/zmail/issues).
 
-## ⭐ 支持项目
+---
 
-<div align="center">
-  <p>如果您觉得这个项目对您有所帮助，或者您喜欢这个项目，请给它一个 Star ⭐️</p>
-  <p>您的支持是我持续改进的动力！</p>
-  
-  <a href="https://github.com/zaunist/zmail">
-    <img src="https://img.shields.io/github/stars/zaunist/zmail?style=social" alt="GitHub stars" />
-  </a>
-</div>
+## Ghi nhận đóng góp
 
-## 📄 许可证
+- Phát triển và duy trì bởi **[blackcatxhan](https://github.com/blackcatxhan)**.
+- Dự án được xây dựng và mở rộng dựa trên phiên bản nền tảng ban đầu của người đóng góp đầu tiên: **[zaunist](https://github.com/zaunist)**.
 
-[MIT License](./LICENSE)
+## Giấy phép
+
+Phát hành theo giấy phép [MIT License](./LICENSE).

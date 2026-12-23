@@ -73,7 +73,7 @@ export function buildMimeEmail(
  * @param rawEmail 原始邮件内容
  * @returns 解析后的邮件对象
  */
-export async function parseRawEmail(rawEmail: ArrayBuffer): Promise<any> {
+export async function parseRawEmail(rawEmail: ArrayBuffer | Uint8Array): Promise<any> {
   try {
     // 动态导入PostalMime
     const PostalMimeModule = await import('postal-mime');

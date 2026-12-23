@@ -68,6 +68,63 @@ export function generateRandomString(length: number): string {
   }
   
   /**
+   * Hash mailbox password/PIN using SHA-256 with address-bound salt
+   */
+  export async function hashMailboxPassword(address: string, password: string): Promise<string> {
+    const normalizedAddress = address.trim().toLowerCase();
+    const data = new TextEncoder().encode(`zmail:v1:${normalizedAddress}:${password}`);
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    const bytes = new Uint8Array(digest);
+    return Array.from(bytes)
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  /**
+   * Extract likely 4-8 digit OTP code from email subject/text (for webhook notifications)
+   */
+  export function extractOtpCode(subject?: string, text?: string): string | null {
+    const combined = `${subject || ''}\n${text || ''}`
+      .replace(/https?:\/\/\S+/gi, ' ')
+      .replace(/\S+@\S+\.\S+/g, ' ');
+    const keywordRegex =
+      /(?:otp|code|pin|token|passcode|verification|verify|security|confirm|mã(?:\s+xác\s+(?:minh|thực|nhận))?|xác\s+(?:minh|thực)|验证码|校验码)[^\d\n]{0,24}\b(\d{4,8})\b/i;
+    const match = combined.match(keywordRegex);
+    if (match?.[1]) {
+      const n = Number(match[1]);
+      if (!(match[1].length === 4 && n >= 1990 && n <= 2099)) return match[1];
+    }
+    return null;
+  }
+
+  /**
+   * Validate webhook URL (must be http/https and not target localhost/private IPs)
+   */
+  export function isValidWebhookUrl(rawUrl: string): boolean {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+      const host = parsed.hostname.toLowerCase();
+      if (
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host === '::1' ||
+        host === '0.0.0.0' ||
+        host.endsWith('.local') ||
+        host.startsWith('10.') ||
+        host.startsWith('192.168.') ||
+        /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+        host === '169.254.169.254'
+      ) {
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * 格式化日期时间
    * @param timestamp 时间戳（秒）
    * @returns 格式化的日期时间字符串
@@ -144,7 +201,14 @@ export function generateRandomString(length: number): string {
             'X-Generated-By': 'TempMail-System',
             'X-Mime-Version': '1.0',
           },
-          raw_mime: btoa(rawEmail),
+          raw_mime: (() => {
+            const bytes = new TextEncoder().encode(rawEmail);
+            let binary = '';
+            for (let i = 0; i < bytes.byteLength; i++) {
+              binary += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binary);
+          })(),
         }),
       });
 

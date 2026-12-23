@@ -1,6 +1,14 @@
 {
   "app": {
-    "title": "ZMAIL-24h Anonymous Email"
+    "title": "ZMAIL - 24h Anonymous Email"
+  },
+  "seo": {
+    "title": "ZMAIL - 24h Anonymous Email",
+    "titleSuffix": "Temporary Email Service",
+    "description": "Create a temporary email address, receive emails without registration, and protect your privacy",
+    "mailboxDescription": "View the temporary inbox for {{address}}, receive emails without registration, and protect your privacy",
+    "keywords": "temporary email,anonymous email,disposable email,privacy protection,email,ZMAIL",
+    "currency": "USD"
   },
   "common": {
     "loading": "Loading...",
@@ -20,9 +28,8 @@
     "failed": "Failed",
     "unknown": "Unknown",
     "empty": "No data",
-    "blog": "Blog",
-    "youtube": "YouTube",
-    "xugouMonitor": "Xugou Monitor"
+    "github": "GitHub",
+    "reportIssue": "Report Issue"
   },
   "mailbox": {
     "createRandom": "Create Random Mailbox",
@@ -50,7 +57,38 @@
     "refreshFailed": "Failed to change address",
     "customize": "Customize Address",
     "notFound": "Mailbox not found or expired",
-    "creatingNew": "Creating new mailbox..."
+    "creatingNew": "Creating new mailbox...",
+    "openExistingSuccess": "Reopened existing mailbox",
+    "extend": "Extend +24h",
+    "extendSuccess": "Mailbox extended by 24 hours",
+    "extendFailed": "Failed to extend mailbox",
+    "recentMailboxes": "Recent Mailboxes",
+    "noRecentMailboxes": "No recent mailboxes",
+    "switchMailbox": "Switch to this mailbox",
+    "removeFromHistory": "Remove from history",
+    "shareLink": "Copy mailbox link",
+    "shareLinkCopied": "Mailbox link copied to clipboard",
+    "qrCode": "QR Code",
+    "qrCodeTitle": "Scan Email Address QR Code",
+    "deleteConfirm": "Are you sure you want to delete this mailbox?",
+    "settings": "Mailbox Settings",
+    "settingsSaved": "Mailbox settings saved",
+    "settingsFailed": "Failed to save mailbox settings",
+    "protected": "PIN protected",
+    "pinLabel": "Protection PIN / Password",
+    "pinPlaceholder": "At least 4 characters (leave blank to keep)",
+    "removePin": "Remove PIN protection",
+    "unlockTitle": "Protected Mailbox",
+    "unlockDescription": "Enter the PIN or password to access {{address}}",
+    "unlockButton": "Unlock",
+    "wrongPassword": "Incorrect PIN or password",
+    "forwardToLabel": "Forward emails to (up to 5 addresses)",
+    "forwardToPlaceholder": "email1@gmail.com, email2@gmail.com",
+    "forwardToHint": "Separate multiple addresses with commas or new lines. Incoming emails will be forwarded automatically.",
+    "webhookLabel": "Notification Webhook (Discord / Telegram / URL)",
+    "webhookPlaceholder": "https://discord.com/api/webhooks/... or https://api.telegram.org/bot.../sendMessage?chat_id=...",
+    "webhookHint": "Automatically pushes subject, snippet, and OTP code to Discord, Telegram, or a custom JSON endpoint.",
+    "rateLimited": "Too many requests, please try again in {{seconds}} seconds"
   },
   "email": {
     "inbox": "Inbox",
@@ -64,7 +102,7 @@
     "date": "Date",
     "content": "Content",
     "attachments": "Attachments",
-    "attachmentsNotSupported": "Attachment download not supported yet",
+    "attachmentsNotSupported": "Attachment download is not supported yet",
     "noAttachments": "No attachments",
     "download": "Download",
     "videoNotSupported": "Your browser does not support video playback",
@@ -80,13 +118,42 @@
     "notFound": "Email not found or has been deleted",
     "selectEmailPrompt": "Select an email to view details",
     "message": "message",
-    "messages": "messages"
+    "messages": "messages",
+    "searchPlaceholder": "Search by sender, subject...",
+    "noSearchResults": "No matching emails found",
+    "clearSearch": "Clear search",
+    "copyOtp": "Copy code {{code}}",
+    "otpCopied": "Copied code {{code}}",
+    "htmlView": "HTML",
+    "textView": "Plain Text",
+    "downloadEml": "Download .eml",
+    "copyContent": "Copy content",
+    "contentCopied": "Email content copied",
+    "soundOn": "Notification Sound: On",
+    "soundOff": "Notification Sound: Off",
+    "unreadCount": "{{count}} unread",
+    "desktopNotifOn": "Desktop Notifications: On",
+    "desktopNotifOff": "Desktop Notifications: Off",
+    "desktopNotifDenied": "Notification permission was denied by the browser",
+    "desktopNotifUnsupported": "Browser does not support desktop notifications",
+    "newEmailNotification": "New email from {{from}}"
+  },
+  "shortcuts": {
+    "title": "Keyboard Shortcuts",
+    "refresh": "Refresh inbox",
+    "copy": "Copy email address",
+    "newMailbox": "Create new random mailbox",
+    "search": "Focus inbox search",
+    "close": "Close open email / modal",
+    "help": "Show keyboard shortcuts"
   },
   "settings": {
-    "language": "Language"
+    "language": "Language",
+    "themeLight": "Switch to Light Mode",
+    "themeDark": "Switch to Dark Mode"
   },
   "errors": {
     "generic": "An error occurred, please try again later",
     "notFound": "The requested resource was not found"
   }
-} 
+}

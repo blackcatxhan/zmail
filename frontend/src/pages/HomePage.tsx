@@ -1,28 +1,30 @@
-import React, { useContext, useRef } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import EmailList from '../components/EmailList';
+import KeyboardShortcutsModal from '../components/KeyboardShortcutsModal';
 import { MailboxContext } from '../contexts/MailboxContext';
 import Container from '../components/Container';
+import { EMAIL_DOMAIN } from '../config';
 
-// 添加结构化数据组件
 const StructuredData: React.FC = () => {
+  const { t } = useTranslation();
   const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "ZMAIL-24小时匿名邮箱",
-    "applicationCategory": "UtilityApplication",
-    "operatingSystem": "All",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "CNY"
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: t('seo.title'),
+    applicationCategory: 'UtilityApplication',
+    operatingSystem: 'All',
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: t('seo.currency'),
     },
-    "description": "创建临时邮箱地址，接收邮件，无需注册，保护您的隐私安全",
-    "aggregateRating": {
-      "@type": "AggregateRating",
-      "ratingValue": "4.8",
-      "ratingCount": "1024"
-    }
+    description: t('seo.description'),
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: '4.8',
+      ratingCount: '1024',
+    },
   };
 
   return (
@@ -35,18 +37,91 @@ const StructuredData: React.FC = () => {
 
 const HomePage: React.FC = () => {
   const { t } = useTranslation();
-  const { 
-    mailbox, 
-    isLoading, 
-    emails, 
-    selectedEmail, 
-    setSelectedEmail, 
-    isEmailsLoading
+  const {
+    mailbox,
+    isLoading,
+    emails,
+    selectedEmail,
+    setSelectedEmail,
+    isEmailsLoading,
+    refreshEmails,
+    createNewMailbox,
+    showToastSuccess,
+    showToastError,
   } = useContext(MailboxContext);
-  
-  // 使用ref来跟踪是否已经处理过404错误
-  const handlingNotFoundRef = useRef(false);
-  
+  const [showShortcuts, setShowShortcuts] = useState(false);
+
+  // Global keyboard shortcuts (R, C, N, /, Esc, ?)
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      const target = event.target as HTMLElement | null;
+      const isEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (isEditable) return;
+
+      if (event.key === '?' || (event.key === '/' && event.shiftKey)) {
+        event.preventDefault();
+        setShowShortcuts(prev => !prev);
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        if (showShortcuts) {
+          setShowShortcuts(false);
+        } else if (selectedEmail) {
+          setSelectedEmail(null);
+        }
+        return;
+      }
+
+      if (showShortcuts) return;
+
+      const key = event.key.toLowerCase();
+      if (key === 'r') {
+        event.preventDefault();
+        refreshEmails();
+      } else if (key === 'c' && mailbox) {
+        event.preventDefault();
+        const fullAddress = mailbox.address.includes('@')
+          ? mailbox.address
+          : `${mailbox.address}@${EMAIL_DOMAIN}`;
+        navigator.clipboard
+          .writeText(fullAddress)
+          .then(() => showToastSuccess(t('mailbox.copySuccess')))
+          .catch(() => showToastError(t('mailbox.copyFailed')));
+      } else if (key === 'n') {
+        event.preventDefault();
+        createNewMailbox();
+      } else if (event.key === '/') {
+        const searchInput = document.getElementById('inbox-search-input');
+        if (searchInput) {
+          event.preventDefault();
+          searchInput.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    mailbox,
+    selectedEmail,
+    setSelectedEmail,
+    refreshEmails,
+    createNewMailbox,
+    showShortcuts,
+    showToastSuccess,
+    showToastError,
+    t,
+  ]);
+
   if (isLoading) {
     return (
       <Container>
@@ -56,18 +131,22 @@ const HomePage: React.FC = () => {
       </Container>
     );
   }
-  
+
   return (
     <Container>
       <StructuredData />
-      <EmailList 
-        emails={emails} 
+      <EmailList
+        emails={emails}
         selectedEmailId={selectedEmail}
         onSelectEmail={setSelectedEmail}
         isLoading={isEmailsLoading}
+        onOpenShortcuts={() => setShowShortcuts(true)}
       />
+      {showShortcuts && (
+        <KeyboardShortcutsModal onClose={() => setShowShortcuts(false)} />
+      )}
     </Container>
   );
 };
 
-export default HomePage; 
+export default HomePage;

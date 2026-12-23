@@ -1,5 +1,5 @@
 import { Env } from './types';
-import { initializeDatabase, cleanupExpiredMailboxes, cleanupExpiredMails, cleanupReadMails } from './database';
+import { initializeDatabase, cleanupExpiredMailboxes, cleanupExpiredMails, cleanupRateLimits } from './database';
 import { handleEmail } from './email-handler';
 import app from './routes';
 
@@ -10,18 +10,19 @@ export default {
     const url = new URL(request.url);
     
     try {
-      // 自动初始化数据库（如果需要）
-      await initializeDatabase(env.DB);
-      
       // 手动初始化数据库（如果请求中包含init参数）
       if (url.searchParams.has('init')) {
+        await initializeDatabase(env.DB, true);
         return new Response(JSON.stringify({ 
           success: true, 
-          message: '数据库初始化成功' 
+          message: 'Database initialized successfully' 
         }), {
           headers: { 'Content-Type': 'application/json' }
         });
       }
+      
+      // 自动初始化数据库（如果需要）
+      await initializeDatabase(env.DB);
       
       // 处理API请求
       return app.fetch(request, env, ctx);
@@ -41,7 +42,7 @@ export default {
   },
   
   // 处理邮件
-  async email(message: any, env: Env, ctx: ExecutionContext): Promise<void> {
+  async email(message: any, env: Env, _ctx: ExecutionContext): Promise<void> {
     try {
       await initializeDatabase(env.DB);
       await handleEmail(message, env);
@@ -51,16 +52,15 @@ export default {
     }
   },
   
-  // 定时任务 - 每小时清理过期邮箱以及过期邮件和已被阅读的邮件
-  async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+  // 定时任务 - 每小时清理过期邮箱以及过期邮件（保留未过期邮箱中的已读邮件）
+  async scheduled(_event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
     try {
       await initializeDatabase(env.DB);
       const deleted = await cleanupExpiredMailboxes(env.DB);
       console.log(`已清理 ${deleted} 个过期邮箱`);
       const deletedMail = await cleanupExpiredMails(env.DB);
       console.log(`已清理 ${deletedMail} 个过期邮件`);
-      const deletedReadMail = await cleanupReadMails(env.DB);
-      console.log(`已清理 ${deletedReadMail} 个已被阅读的邮件`);
+      await cleanupRateLimits(env.DB);
     } catch (error) {
       console.error('定时任务执行失败:', error);
     }

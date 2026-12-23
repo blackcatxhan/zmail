@@ -1,11 +1,8 @@
-// 配置文件，用于管理域名和API地址设置
+// Configuration for email domain and API base URL
 
-// 邮箱域名配置
-export const EMAIL_DOMAIN = import.meta.env.VITE_EMAIL_DOMAIN;
+export const EMAIL_DOMAIN = import.meta.env.VITE_EMAIL_DOMAIN || 'example.com';
 
-// API地址配置
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 
-// 其他配置
 export const DEFAULT_AUTO_REFRESH = false;
-export const AUTO_REFRESH_INTERVAL = 10000; // 10秒 
+export const AUTO_REFRESH_INTERVAL = 10000; // 10 seconds

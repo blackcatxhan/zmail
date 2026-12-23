@@ -5,39 +5,30 @@ import Container from './Container';
 const Footer: React.FC = () => {
   const { t } = useTranslation();
   const year = new Date().getFullYear();
-  
+
   return (
     <footer className="border-t py-6">
       <Container>
         <div className="text-center text-sm text-muted-foreground">
           <p className="mb-2">© {year} {t('app.title')}</p>
           <div className="flex justify-center items-center space-x-4">
-            <a 
-              href="https://zaunist.com" 
-              target="_blank" 
+            <a
+              href="https://github.com/blackcatxhan/zmail"
+              target="_blank"
               rel="noopener noreferrer"
               className="hover:text-primary transition-colors"
             >
-              <i className="fas fa-blog mr-1"></i>
-              {t('common.blog')}
+              <i className="fab fa-github mr-1"></i>
+              {t('common.github')}
             </a>
-            <a 
-              href="https://www.youtube.com/@zaunist" 
-              target="_blank" 
+            <a
+              href="https://github.com/blackcatxhan/zmail/issues"
+              target="_blank"
               rel="noopener noreferrer"
               className="hover:text-primary transition-colors"
             >
-              <i className="fab fa-youtube mr-1"></i>
-              {t('common.youtube')}
-            </a>
-            <a 
-              href="https://xugou.mdzz.uk" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="hover:text-primary transition-colors"
-            >
-              <i className="fas fa-chart-line mr-1"></i>
-              {t('common.xugouMonitor')}
+              <i className="fas fa-bug mr-1"></i>
+              {t('common.reportIssue')}
             </a>
           </div>
         </div>
@@ -46,4 +37,4 @@ const Footer: React.FC = () => {
   );
 };
 
-export default Footer; 
+export default Footer;

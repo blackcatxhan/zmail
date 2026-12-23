@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useContext, useRef } from 'react';
+import React, { useState, useEffect, useContext, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE_URL } from '../config';
 import { MailboxContext } from '../contexts/MailboxContext';
+import { buildAuthHeaders, getMailboxPassword } from '../utils/api';
+import { extractOtpCode, downloadEmailAsEml } from '../utils/otp';
 
 interface EmailDetailProps {
   emailId: string;
@@ -19,167 +21,195 @@ interface Attachment {
   chunksCount: number;
 }
 
+const stripHtml = (html: string): string => {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  return doc.body.textContent || '';
+};
+
 const EmailDetail: React.FC<EmailDetailProps> = ({ emailId, onClose }) => {
-  const { t } = useTranslation();
-  const { emailCache, addToEmailCache, handleMailboxNotFound } = useContext(MailboxContext);
+  const { t, i18n } = useTranslation();
+  const { mailbox, emailCache, addToEmailCache, removeEmail, markEmailAsRead } =
+    useContext(MailboxContext);
   const [email, setEmail] = useState<Email | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [viewMode, setViewMode] = useState<'html' | 'text'>('html');
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [copiedOtp, setCopiedOtp] = useState(false);
+  const [copiedContent, setCopiedContent] = useState(false);
   const errorTimeoutRef = useRef<number | null>(null);
   const successTimeoutRef = useRef<number | null>(null);
-  
-  // 清除提示的定时器
+  const emailCacheRef = useRef(emailCache);
+
+  useEffect(() => {
+    emailCacheRef.current = emailCache;
+  }, [emailCache]);
+
   useEffect(() => {
     return () => {
-      if (errorTimeoutRef.current) {
-        window.clearTimeout(errorTimeoutRef.current);
-      }
-      if (successTimeoutRef.current) {
-        window.clearTimeout(successTimeoutRef.current);
-      }
+      if (errorTimeoutRef.current) window.clearTimeout(errorTimeoutRef.current);
+      if (successTimeoutRef.current) window.clearTimeout(successTimeoutRef.current);
     };
   }, []);
-  
+
   useEffect(() => {
+    let cancelled = false;
+
+    const fetchAttachments = async (targetEmailId: string, emailData: Email) => {
+      try {
+        setIsLoadingAttachments(true);
+        const response = await fetch(
+          `${API_BASE_URL}/api/emails/${encodeURIComponent(targetEmailId)}/attachments`,
+          { headers: buildAuthHeaders(mailbox?.address) }
+        );
+
+        if (!response.ok) {
+          if (response.status === 404) {
+            if (!cancelled) setAttachments([]);
+            return;
+          }
+          throw new Error('Failed to fetch attachments');
+        }
+
+        const data = await response.json();
+        if (!cancelled && data.success) {
+          setAttachments(data.attachments);
+          addToEmailCache(targetEmailId, emailData, data.attachments);
+        }
+      } catch (error) {
+        console.error('Error fetching attachments:', error);
+      } finally {
+        if (!cancelled) setIsLoadingAttachments(false);
+      }
+    };
+
     const fetchEmail = async () => {
       try {
-        // 清除之前的错误和成功信息
         setErrorMessage(null);
         setSuccessMessage(null);
-        
-        // 首先检查缓存中是否有该邮件
-        if (emailCache[emailId]) {
-          setEmail(emailCache[emailId].email);
-          setAttachments(emailCache[emailId].attachments);
+
+        const cached = emailCacheRef.current[emailId];
+        if (cached) {
+          setEmail(cached.email);
+          setAttachments(cached.attachments);
+          setViewMode(cached.email.htmlContent ? 'html' : 'text');
           setIsLoading(false);
+          markEmailAsRead(emailId);
           return;
         }
-        
+
         setIsLoading(true);
-        const response = await fetch(`${API_BASE_URL}/api/emails/${emailId}`);
-        
+        setEmail(null);
+        setAttachments([]);
+
+        const response = await fetch(`${API_BASE_URL}/api/emails/${encodeURIComponent(emailId)}`, {
+          headers: buildAuthHeaders(mailbox?.address),
+        });
+
         if (!response.ok) {
-          // 如果邮箱不存在（404），则清除本地缓存并创建新邮箱
           if (response.status === 404) {
-            await handleMailboxNotFound();
-            onClose(); // 关闭邮件详情
+            if (!cancelled) setEmail(null);
             return;
           }
           throw new Error('Failed to fetch email');
         }
-        
+
         const data = await response.json();
-        if (data.success) {
+        if (!cancelled && data.success) {
           setEmail(data.email);
-          
-          // 如果邮件有附件，获取附件列表
+          setViewMode(data.email.htmlContent ? 'html' : 'text');
+          markEmailAsRead(emailId);
+
           if (data.email.hasAttachments) {
             await fetchAttachments(emailId, data.email);
           } else {
-            // 没有附件，将邮件添加到缓存
             addToEmailCache(emailId, data.email, []);
           }
-        } else {
+        } else if (!cancelled) {
           throw new Error(data.error || 'Unknown error');
         }
-      } catch (error) {
-        setErrorMessage(t('email.fetchFailed'));
-        
-        // 3秒后清除错误信息
-        if (errorTimeoutRef.current) {
-          window.clearTimeout(errorTimeoutRef.current);
+      } catch {
+        if (!cancelled) {
+          setErrorMessage(t('email.fetchFailed'));
+          if (errorTimeoutRef.current) window.clearTimeout(errorTimeoutRef.current);
+          errorTimeoutRef.current = window.setTimeout(() => setErrorMessage(null), 3000);
         }
-        errorTimeoutRef.current = window.setTimeout(() => {
-          setErrorMessage(null);
-        }, 3000);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
-    
+
     fetchEmail();
-  }, [emailId, t, emailCache, addToEmailCache, handleMailboxNotFound, onClose]);
-  
-  const fetchAttachments = async (emailId: string, emailData?: Email) => {
-    try {
-      setIsLoadingAttachments(true);
-      const response = await fetch(`${API_BASE_URL}/api/emails/${emailId}/attachments`);
-      
-      if (!response.ok) {
-        // 如果邮箱不存在（404），则清除本地缓存并创建新邮箱
-        if (response.status === 404) {
-          await handleMailboxNotFound();
-          onClose(); // 关闭邮件详情
-          return;
-        }
-        throw new Error('Failed to fetch attachments');
-      }
-      
-      const data = await response.json();
-      if (data.success) {
-        setAttachments(data.attachments);
-        
-        // 将邮件和附件添加到缓存
-        if (emailData) {
-          addToEmailCache(emailId, emailData, data.attachments);
-        }
-      } else {
-        throw new Error(data.error || 'Unknown error');
-      }
-    } catch (error) {
-      console.error('Error fetching attachments:', error);
-    } finally {
-      setIsLoadingAttachments(false);
-    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [emailId, addToEmailCache, markEmailAsRead, t]);
+
+  const plainTextContent = useMemo(() => {
+    if (!email) return '';
+    if (email.textContent) return email.textContent;
+    if (email.htmlContent) return stripHtml(email.htmlContent);
+    return '';
+  }, [email]);
+
+  const detectedOtp = useMemo(() => {
+    if (!email) return null;
+    return extractOtpCode(email.subject, plainTextContent);
+  }, [email, plainTextContent]);
+
+  const handleCopyOtp = () => {
+    if (!detectedOtp) return;
+    navigator.clipboard.writeText(detectedOtp).then(() => {
+      setCopiedOtp(true);
+      window.setTimeout(() => setCopiedOtp(false), 2000);
+    });
   };
-  
+
+  const handleCopyContent = () => {
+    if (!plainTextContent) return;
+    navigator.clipboard.writeText(plainTextContent).then(() => {
+      setCopiedContent(true);
+      window.setTimeout(() => setCopiedContent(false), 2000);
+    });
+  };
+
   const handleDelete = async () => {
     try {
-      // 清除之前的错误和成功信息
       setErrorMessage(null);
       setSuccessMessage(null);
-      
-      const response = await fetch(`${API_BASE_URL}/api/emails/${emailId}`, {
+
+      const response = await fetch(`${API_BASE_URL}/api/emails/${encodeURIComponent(emailId)}`, {
         method: 'DELETE',
+        headers: buildAuthHeaders(mailbox?.address),
       });
-      
+
       if (!response.ok) {
         throw new Error('Failed to delete email');
       }
-      
+
       const data = await response.json();
       if (data.success) {
         setSuccessMessage(t('email.deleteSuccess'));
-        
-        // 2秒后关闭邮件详情
-        if (successTimeoutRef.current) {
-          window.clearTimeout(successTimeoutRef.current);
-        }
-        successTimeoutRef.current = window.setTimeout(() => {
-          onClose();
-        }, 2000);
+        removeEmail(emailId);
+
+        if (successTimeoutRef.current) window.clearTimeout(successTimeoutRef.current);
+        successTimeoutRef.current = window.setTimeout(() => onClose(), 500);
       } else {
         throw new Error(data.error || 'Unknown error');
       }
-    } catch (error) {
+    } catch {
       setErrorMessage(t('email.deleteFailed'));
-      
-      // 3秒后清除错误信息
-      if (errorTimeoutRef.current) {
-        window.clearTimeout(errorTimeoutRef.current);
-      }
-      errorTimeoutRef.current = window.setTimeout(() => {
-        setErrorMessage(null);
-      }, 3000);
+      if (errorTimeoutRef.current) window.clearTimeout(errorTimeoutRef.current);
+      errorTimeoutRef.current = window.setTimeout(() => setErrorMessage(null), 3000);
     }
   };
-  
+
   const formatDate = (timestamp: number) => {
     const date = new Date(timestamp * 1000);
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language || 'vi', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -188,19 +218,15 @@ const EmailDetail: React.FC<EmailDetailProps> = ({ emailId, onClose }) => {
       second: '2-digit',
     }).format(date);
   };
-  
-  // 格式化文件大小
+
   const formatFileSize = (bytes: number): string => {
     if (bytes === 0) return '0 Bytes';
-    
     const k = 1024;
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
-  
-  // 判断文件类型
+
   const getFileType = (mimeType: string): string => {
     if (mimeType.startsWith('image/')) return 'image';
     if (mimeType.startsWith('video/')) return 'video';
@@ -209,37 +235,53 @@ const EmailDetail: React.FC<EmailDetailProps> = ({ emailId, onClose }) => {
     if (mimeType.includes('text/')) return 'text';
     return 'file';
   };
-  
-  // 获取文件图标
+
   const getFileIcon = (mimeType: string): string => {
     const fileType = getFileType(mimeType);
     switch (fileType) {
-      case 'image': return 'fa-file-image';
-      case 'video': return 'fa-file-video';
-      case 'audio': return 'fa-file-audio';
-      case 'pdf': return 'fa-file-pdf';
-      case 'text': return 'fa-file-alt';
-      default: return 'fa-file';
+      case 'image':
+        return 'fa-file-image';
+      case 'video':
+        return 'fa-file-video';
+      case 'audio':
+        return 'fa-file-audio';
+      case 'pdf':
+        return 'fa-file-pdf';
+      case 'text':
+        return 'fa-file-alt';
+      default:
+        return 'fa-file';
     }
   };
-  
-  // 获取附件下载链接
-  const getAttachmentUrl = (attachmentId: string, download: boolean = false): string => {
-    return `${API_BASE_URL}/api/attachments/${attachmentId}${download ? '?download=true' : ''}`;
+
+  const getAttachmentUrl = (
+    attachmentId: string,
+    mode: 'download' | 'inline' | 'meta' = 'meta'
+  ): string => {
+    const base = `${API_BASE_URL}/api/attachments/${encodeURIComponent(attachmentId)}`;
+    const params = new URLSearchParams();
+    if (mode === 'download') params.set('download', 'true');
+    if (mode === 'inline') {
+      params.set('download', 'true');
+      params.set('inline', 'true');
+    }
+    const pwd = mailbox?.address ? getMailboxPassword(mailbox.address) : '';
+    if (pwd) params.set('password', pwd);
+    const qs = params.toString();
+    return qs ? `${base}?${qs}` : base;
   };
-  
-  // 渲染附件预览
+
   const renderAttachmentPreview = (attachment: Attachment) => {
     const fileType = getFileType(attachment.mimeType);
-    const attachmentUrl = getAttachmentUrl(attachment.id, true);
-    
+    const previewUrl = getAttachmentUrl(attachment.id, 'inline');
+
     switch (fileType) {
       case 'image':
         return (
           <div className="mt-2 max-w-full overflow-hidden">
-            <img 
-              src={attachmentUrl} 
-              alt={attachment.filename} 
+            <img
+              src={previewUrl}
+              alt={attachment.filename}
               className="max-w-full max-h-[300px] object-contain rounded border"
             />
           </div>
@@ -247,11 +289,7 @@ const EmailDetail: React.FC<EmailDetailProps> = ({ emailId, onClose }) => {
       case 'video':
         return (
           <div className="mt-2">
-            <video 
-              src={attachmentUrl} 
-              controls 
-              className="max-w-full max-h-[300px] rounded border"
-            >
+            <video src={previewUrl} controls className="max-w-full max-h-[300px] rounded border">
               {t('email.videoNotSupported')}
             </video>
           </div>
@@ -259,11 +297,7 @@ const EmailDetail: React.FC<EmailDetailProps> = ({ emailId, onClose }) => {
       case 'audio':
         return (
           <div className="mt-2">
-            <audio 
-              src={attachmentUrl} 
-              controls 
-              className="w-full"
-            >
+            <audio src={previewUrl} controls className="w-full">
               {t('email.audioNotSupported')}
             </audio>
           </div>
@@ -271,9 +305,9 @@ const EmailDetail: React.FC<EmailDetailProps> = ({ emailId, onClose }) => {
       case 'pdf':
         return (
           <div className="mt-2">
-            <iframe 
-              src={attachmentUrl} 
-              className="w-full h-[400px] border rounded"
+            <iframe
+              src={previewUrl}
+              className="w-full h-[400px] border rounded bg-white"
               title={attachment.filename}
             />
           </div>
@@ -282,129 +316,203 @@ const EmailDetail: React.FC<EmailDetailProps> = ({ emailId, onClose }) => {
         return null;
     }
   };
-  
+
   return (
-    <div className="border rounded-lg p-6">
-      {/* 错误和成功提示 */}
+    <div className="p-6 bg-background text-foreground">
       {(errorMessage || successMessage) && (
-        <div className={`p-3 mb-4 rounded-md ${errorMessage ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
+        <div
+          className={`p-3 mb-4 rounded-md text-sm ${
+            errorMessage
+              ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200'
+              : 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200'
+          }`}
+        >
           {errorMessage || successMessage}
         </div>
       )}
-      
+
       {isLoading ? (
         <div className="flex items-center justify-center h-64">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
         </div>
       ) : email ? (
-        <div className="space-y-6">
-          {/* 邮件头部信息 */}
-          <div className="flex justify-between items-start">
+        <div className="space-y-5">
+          <div className="flex flex-wrap justify-between items-start gap-3">
             <div>
               <h2 className="text-xl font-semibold mb-2">
                 {email.subject || t('email.noSubject')}
               </h2>
-              <div className="text-sm text-muted-foreground">
-                <p><strong>{t('email.from')}:</strong> {email.fromAddress}</p>
-                <p><strong>{t('email.to')}:</strong> {email.toAddress}</p>
-                <p><strong>{t('email.date')}:</strong> {formatDate(email.receivedAt)}</p>
+              <div className="text-sm text-muted-foreground space-y-0.5">
+                <p>
+                  <strong>{t('email.from')}:</strong>{' '}
+                  {email.fromName ? `${email.fromName} <${email.fromAddress}>` : email.fromAddress}
+                </p>
+                <p>
+                  <strong>{t('email.to')}:</strong> {email.toAddress}
+                </p>
+                <p>
+                  <strong>{t('email.date')}:</strong> {formatDate(email.receivedAt)}
+                </p>
               </div>
             </div>
-            <div className="flex space-x-2">
+            <div className="flex items-center gap-1.5">
+              {detectedOtp && (
+                <button
+                  type="button"
+                  onClick={handleCopyOtp}
+                  className="px-2.5 py-1.5 text-xs font-mono font-semibold rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+                  title={t('email.copyOtp', { code: detectedOtp })}
+                >
+                  <i className="fas fa-key mr-1.5"></i>
+                  {copiedOtp ? t('email.otpCopied', { code: detectedOtp }) : detectedOtp}
+                </button>
+              )}
+              {plainTextContent && (
+                <button
+                  type="button"
+                  onClick={handleCopyContent}
+                  className="p-2 rounded-md hover:bg-muted text-sm"
+                  title={copiedContent ? t('email.contentCopied') : t('email.copyContent')}
+                  aria-label={t('email.copyContent')}
+                >
+                  <i className={`fas ${copiedContent ? 'fa-check text-green-500' : 'fa-copy'}`}></i>
+                </button>
+              )}
               <button
-                onClick={onClose}
-                className="p-2 rounded-md hover:bg-muted"
-                title={t('common.close')}
+                type="button"
+                onClick={() => downloadEmailAsEml(email)}
+                className="p-2 rounded-md hover:bg-muted text-sm"
+                title={t('email.downloadEml')}
+                aria-label={t('email.downloadEml')}
               >
-                <i className="fas fa-times"></i>
+                <i className="fas fa-download"></i>
               </button>
               <button
+                type="button"
                 onClick={handleDelete}
-                className="p-2 rounded-md hover:bg-red-100 text-red-600"
+                className="p-2 rounded-md hover:bg-red-500/15 text-red-500 text-sm"
                 title={t('common.delete')}
+                aria-label={t('common.delete')}
               >
                 <i className="fas fa-trash-alt"></i>
               </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-2 rounded-md hover:bg-muted text-sm"
+                title={t('common.close')}
+                aria-label={t('common.close')}
+              >
+                <i className="fas fa-times"></i>
+              </button>
             </div>
           </div>
-          
-          {/* 分隔线 */}
+
           <hr />
-          
-          {/* 邮件内容 */}
+
           <div>
-            <h3 className="font-medium mb-2">{t('email.content')}</h3>
-            {email.htmlContent ? (
-              <div 
-                className="prose max-w-none border rounded-md p-4 bg-white"
-                dangerouslySetInnerHTML={{ __html: email.htmlContent }}
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="font-medium">{t('email.content')}</h3>
+              {email.htmlContent && plainTextContent && (
+                <div className="inline-flex rounded-md border overflow-hidden text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('html')}
+                    className={`px-2.5 py-1 transition-colors ${
+                      viewMode === 'html'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-background hover:bg-muted'
+                    }`}
+                  >
+                    {t('email.htmlView')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('text')}
+                    className={`px-2.5 py-1 transition-colors ${
+                      viewMode === 'text'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-background hover:bg-muted'
+                    }`}
+                  >
+                    {t('email.textView')}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {email.htmlContent && viewMode === 'html' ? (
+              <iframe
+                title={email.subject || t('email.content')}
+                srcDoc={email.htmlContent}
+                sandbox="allow-popups allow-popups-to-escape-sandbox"
+                className="w-full min-h-[380px] border rounded-md bg-white"
               />
-            ) : email.textContent ? (
-              <pre className="whitespace-pre-wrap border rounded-md p-4 bg-white font-sans">
-                {email.textContent}
+            ) : plainTextContent ? (
+              <pre className="whitespace-pre-wrap break-words border rounded-md p-4 bg-card text-card-foreground font-sans text-sm">
+                {plainTextContent}
               </pre>
             ) : (
-              <p className="text-muted-foreground italic">
-                {t('email.noContent')}
-              </p>
+              <p className="text-muted-foreground italic">{t('email.noContent')}</p>
             )}
           </div>
-          
-          {/* 附件 */}
+
           {email.hasAttachments && (
             <div>
               <h3 className="font-medium mb-2">
-                {t('email.attachments')} 
+                {t('email.attachments')}
                 {isLoadingAttachments && (
                   <span className="ml-2 inline-block animate-spin h-4 w-4 border-b-2 border-primary rounded-full"></span>
                 )}
               </h3>
-              
+
               {attachments.length > 0 ? (
                 <div className="space-y-3">
                   {attachments.map(attachment => (
-                    <div key={attachment.id} className="border rounded-md p-3 bg-white">
-                      <div className="flex justify-between items-center">
-                        <div className="flex items-center space-x-3">
-                          <i className={`fas ${getFileIcon(attachment.mimeType)} text-primary text-lg`}></i>
-                          <div>
-                            <p className="font-medium">{attachment.filename}</p>
-                            <p className="text-xs text-muted-foreground">{formatFileSize(attachment.size)}</p>
+                    <div
+                      key={attachment.id}
+                      className="border rounded-md p-3 bg-card text-card-foreground"
+                    >
+                      <div className="flex justify-between items-center gap-2">
+                        <div className="flex items-center space-x-3 min-w-0">
+                          <i
+                            className={`fas ${getFileIcon(attachment.mimeType)} text-primary text-lg`}
+                          ></i>
+                          <div className="min-w-0">
+                            <p className="font-medium truncate">{attachment.filename}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {formatFileSize(attachment.size)}
+                            </p>
                           </div>
                         </div>
-                        <a 
-                          href={getAttachmentUrl(attachment.id, true)}
+                        <a
+                          href={getAttachmentUrl(attachment.id, 'download')}
                           download={attachment.filename}
-                          className="px-3 py-1 bg-primary text-primary-foreground rounded-md text-sm hover:bg-primary/90"
+                          className="shrink-0 px-3 py-1 bg-primary text-primary-foreground rounded-md text-sm hover:bg-primary/90"
                           target="_blank"
                           rel="noopener noreferrer"
                         >
                           {t('email.download')}
                         </a>
                       </div>
-                      
-                      {/* 附件预览 */}
+
                       {renderAttachmentPreview(attachment)}
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-muted-foreground italic">
-                  {t('email.noAttachments')}
-                </p>
+                <p className="text-muted-foreground italic">{t('email.noAttachments')}</p>
               )}
             </div>
           )}
         </div>
       ) : (
         <div className="flex items-center justify-center h-64">
-          <p className="text-muted-foreground">
-            {t('email.notFound')}
-          </p>
+          <p className="text-muted-foreground">{t('email.notFound')}</p>
         </div>
       )}
     </div>
   );
 };
 
-export default EmailDetail; 
+export default EmailDetail;

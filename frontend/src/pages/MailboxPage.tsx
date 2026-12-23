@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useContext, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import EmailList from '../components/EmailList';
@@ -13,7 +13,6 @@ const MailboxPage: React.FC = () => {
   const navigate = useNavigate();
   const { 
     emails, 
-    isEmailsLoading, 
     autoRefresh, 
     setAutoRefresh 
   } = useContext(MailboxContext);
@@ -45,7 +44,7 @@ const MailboxPage: React.FC = () => {
     const fetchMailbox = async () => {
       try {
         setIsLoading(true);
-        const response = await fetch(`${API_BASE_URL}/api/mailboxes/${address}`);
+        const response = await fetch(`${API_BASE_URL}/api/mailboxes/${encodeURIComponent(address)}`);
         
         if (!response.ok) {
           if (response.status === 404) {
@@ -69,8 +68,8 @@ const MailboxPage: React.FC = () => {
         } else {
           throw new Error(data.error || 'Unknown error');
         }
-      } catch (error) {
-        setErrorMessage(String(error));
+      } catch {
+        setErrorMessage(t('errors.generic'));
         
         // 3秒后清除错误信息
         if (errorTimeoutRef.current) {
@@ -92,7 +91,7 @@ const MailboxPage: React.FC = () => {
     if (!address) return;
     
     try {
-      const response = await fetch(`${API_BASE_URL}/api/mailboxes/${address}`, {
+      const response = await fetch(`${API_BASE_URL}/api/mailboxes/${encodeURIComponent(address)}`, {
         method: 'DELETE',
       });
       

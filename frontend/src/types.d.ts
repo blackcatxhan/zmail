@@ -12,6 +12,9 @@ interface Mailbox {
   expiresAt: number;
   lastAccessed: number;
   ipAddress?: string;
+  isProtected?: boolean;
+  forwardTo?: string[];
+  webhookUrl?: string;
 }
 
 interface Email {
@@ -21,6 +24,7 @@ interface Email {
   fromName?: string;
   toAddress: string;
   subject?: string;
+  textPreview?: string;
   textContent?: string;
   htmlContent?: string;
   receivedAt: number;

@@ -3,6 +3,8 @@ import { D1Database } from '@cloudflare/workers-types';
 // 环境变量类型
 export interface Env {
   DB: D1Database;
+  RESEND_API_KEY?: string;
+  RESEND_FROM?: string;
 }
 
 // 邮箱类型
@@ -13,6 +15,14 @@ export interface Mailbox {
   expiresAt: number;
   ipAddress: string;
   lastAccessed: number;
+  isProtected?: boolean;
+  forwardTo?: string[];
+  webhookUrl?: string;
+}
+
+// 内部邮箱记录（包含密码哈希，不直接返回给客户端）
+export interface MailboxRecord extends Mailbox {
+  passwordHash?: string | null;
 }
 
 // 创建邮箱参数
@@ -20,6 +30,14 @@ export interface CreateMailboxParams {
   address: string;
   expiresInHours: number;
   ipAddress: string;
+  passwordHash?: string | null;
+}
+
+// 更新邮箱设置参数
+export interface UpdateMailboxSettingsParams {
+  passwordHash?: string | null; // undefined = unchanged, null = remove, string = set
+  forwardTo?: string[];
+  webhookUrl?: string | null;
 }
 
 // 邮件类型
@@ -49,7 +67,7 @@ export interface SaveEmailParams {
   hasAttachments?: boolean;
 }
 
-// 邮件列表项（不包含内容）
+// 邮件列表项（不包含完整内容）
 export interface EmailListItem {
   id: string;
   mailboxId: string;
@@ -57,6 +75,7 @@ export interface EmailListItem {
   fromName: string;
   toAddress: string;
   subject: string;
+  textPreview?: string;
   receivedAt: number;
   hasAttachments: boolean;
   isRead: boolean;
@@ -105,8 +124,9 @@ export interface SaveAttachmentParams {
 }
 
 // API 响应类型
-export interface ApiResponse<T> {
+export interface ApiResponse<T = unknown> {
   success: boolean;
+  data?: T;
   error?: string;
   message?: string;
   [key: string]: any;

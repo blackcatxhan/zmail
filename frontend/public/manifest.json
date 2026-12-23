@@ -1,7 +1,7 @@
 {
-  "name": "ZMAIL-24小时匿名邮箱",
+  "name": "ZMAIL - Email Ẩn Danh 24h",
   "short_name": "ZMAIL",
-  "description": "创建临时邮箱地址，接收邮件，无需注册，保护您的隐私安全",
+  "description": "Tạo địa chỉ email tạm thời, nhận thư không cần đăng ký và bảo vệ quyền riêng tư của bạn",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
@@ -18,4 +18,4 @@
       "type": "image/png"
     }
   ]
-} 
+}

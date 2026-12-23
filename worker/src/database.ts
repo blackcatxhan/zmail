@@ -1,14 +1,15 @@
 import { D1Database } from '@cloudflare/workers-types';
 import { 
   Mailbox, 
+  MailboxRecord,
   CreateMailboxParams, 
+  UpdateMailboxSettingsParams,
   Email, 
   SaveEmailParams, 
   EmailListItem,
   Attachment,
   AttachmentListItem,
-  SaveAttachmentParams,
-  AttachmentChunk
+  SaveAttachmentParams
 } from './types';
 import { 
   generateId, 
@@ -19,14 +20,36 @@ import {
 // 附件分块大小（字节）
 const CHUNK_SIZE = 500000; // 约500KB
 
+let dbInitialized = false;
+
 /**
  * 初始化数据库
  * @param db 数据库实例
  */
-export async function initializeDatabase(db: D1Database): Promise<void> {
+export async function initializeDatabase(db: D1Database, force = false): Promise<void> {
+  if (dbInitialized && !force) {
+    return;
+  }
   try {
     // 创建邮箱表
-    await db.exec(`CREATE TABLE IF NOT EXISTS mailboxes (id TEXT PRIMARY KEY, address TEXT UNIQUE NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, ip_address TEXT, last_accessed INTEGER NOT NULL);`);
+    await db.exec(`CREATE TABLE IF NOT EXISTS mailboxes (id TEXT PRIMARY KEY, address TEXT UNIQUE NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, ip_address TEXT, last_accessed INTEGER NOT NULL, password_hash TEXT, forward_to TEXT, webhook_url TEXT);`);
+
+    // 兼容旧数据库的列迁移
+    const migrations = [
+      `ALTER TABLE mailboxes ADD COLUMN password_hash TEXT;`,
+      `ALTER TABLE mailboxes ADD COLUMN forward_to TEXT;`,
+      `ALTER TABLE mailboxes ADD COLUMN webhook_url TEXT;`,
+    ];
+    for (const sql of migrations) {
+      try {
+        await db.exec(sql);
+      } catch {
+        // Column already exists
+      }
+    }
+
+    // 创建速率限制表
+    await db.exec(`CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL);`);
     
     // 创建邮件表
     await db.exec(`CREATE TABLE IF NOT EXISTS emails (id TEXT PRIMARY KEY, mailbox_id TEXT NOT NULL, from_address TEXT NOT NULL, from_name TEXT, to_address TEXT NOT NULL, subject TEXT, text_content TEXT, html_content TEXT, received_at INTEGER NOT NULL, has_attachments BOOLEAN DEFAULT FALSE, is_read BOOLEAN DEFAULT FALSE, FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE CASCADE);`);
@@ -46,12 +69,48 @@ export async function initializeDatabase(db: D1Database): Promise<void> {
     await db.exec(`CREATE INDEX IF NOT EXISTS idx_attachment_chunks_attachment_id ON attachment_chunks(attachment_id);`);
     await db.exec(`CREATE INDEX IF NOT EXISTS idx_attachment_chunks_chunk_index ON attachment_chunks(chunk_index);`);
     
+    dbInitialized = true;
     console.log('数据库初始化成功');
   } catch (error) {
+    dbInitialized = false;
     console.error('数据库初始化失败:', error);
     // 抛出错误，让上层处理
     throw new Error(`数据库初始化失败: ${error instanceof Error ? error.message : String(error)}`);
   }
+}
+
+function parseForwardTo(raw: unknown): string[] {
+  if (!raw || typeof raw !== 'string') return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return raw
+      .split(/[\s,;]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+}
+
+function mapMailboxRow(result: Record<string, unknown>, lastAccessedOverride?: number): MailboxRecord {
+  const passwordHash = (result.password_hash as string | null) || null;
+  return {
+    id: result.id as string,
+    address: result.address as string,
+    createdAt: result.created_at as number,
+    expiresAt: result.expires_at as number,
+    ipAddress: (result.ip_address as string) || '',
+    lastAccessed: lastAccessedOverride ?? (result.last_accessed as number),
+    isProtected: Boolean(passwordHash),
+    passwordHash,
+    forwardTo: parseForwardTo(result.forward_to),
+    webhookUrl: (result.webhook_url as string) || '',
+  };
+}
+
+export function toPublicMailbox(record: MailboxRecord): Mailbox {
+  const { passwordHash: _ignored, ...pub } = record;
+  return pub;
 }
 
 /**
@@ -62,43 +121,202 @@ export async function initializeDatabase(db: D1Database): Promise<void> {
  */
 export async function createMailbox(db: D1Database, params: CreateMailboxParams): Promise<Mailbox> {
   const now = getCurrentTimestamp();
+  const passwordHash = params.passwordHash || null;
   const mailbox: Mailbox = {
     id: generateId(),
-    address: params.address,
+    address: params.address.trim().toLowerCase(),
     createdAt: now,
     expiresAt: calculateExpiryTimestamp(params.expiresInHours),
     ipAddress: params.ipAddress,
     lastAccessed: now,
+    isProtected: Boolean(passwordHash),
+    forwardTo: [],
+    webhookUrl: '',
   };
   
-  await db.prepare(`INSERT INTO mailboxes (id, address, created_at, expires_at, ip_address, last_accessed) VALUES (?, ?, ?, ?, ?, ?)`).bind(mailbox.id, mailbox.address, mailbox.createdAt, mailbox.expiresAt, mailbox.ipAddress, mailbox.lastAccessed).run();
+  await db
+    .prepare(
+      `INSERT INTO mailboxes (id, address, created_at, expires_at, ip_address, last_accessed, password_hash, forward_to, webhook_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      mailbox.id,
+      mailbox.address,
+      mailbox.createdAt,
+      mailbox.expiresAt,
+      mailbox.ipAddress,
+      mailbox.lastAccessed,
+      passwordHash,
+      '[]',
+      ''
+    )
+    .run();
   
   return mailbox;
 }
 
 /**
- * 获取邮箱信息
+ * 获取完整邮箱记录（含密码哈希，供内部鉴权和邮件处理使用）
+ */
+export async function getMailboxRecord(db: D1Database, address: string): Promise<MailboxRecord | null> {
+  const now = getCurrentTimestamp();
+  const normalizedAddress = address.trim().toLowerCase();
+  const result = await db
+    .prepare(
+      `SELECT id, address, created_at, expires_at, ip_address, last_accessed, password_hash, forward_to, webhook_url FROM mailboxes WHERE address = ? AND expires_at > ?`
+    )
+    .bind(normalizedAddress, now)
+    .first();
+  
+  if (!result) return null;
+  
+  await db.prepare(`UPDATE mailboxes SET last_accessed = ? WHERE id = ?`).bind(now, result.id).run();
+  
+  return mapMailboxRow(result as Record<string, unknown>, now);
+}
+
+/**
+ * 根据 ID 获取邮箱记录
+ */
+export async function getMailboxById(db: D1Database, id: string): Promise<MailboxRecord | null> {
+  const result = await db
+    .prepare(
+      `SELECT id, address, created_at, expires_at, ip_address, last_accessed, password_hash, forward_to, webhook_url FROM mailboxes WHERE id = ?`
+    )
+    .bind(id)
+    .first();
+
+  if (!result) return null;
+  return mapMailboxRow(result as Record<string, unknown>);
+}
+
+/**
+ * 获取邮箱信息（不含密码哈希）
  * @param db 数据库实例
  * @param address 邮箱地址
  * @returns 邮箱信息
  */
 export async function getMailbox(db: D1Database, address: string): Promise<Mailbox | null> {
-  const now = getCurrentTimestamp();
-  const result = await db.prepare(`SELECT id, address, created_at, expires_at, ip_address, last_accessed FROM mailboxes WHERE address = ? AND expires_at > ?`).bind(address, now).first();
-  
-  if (!result) return null;
-  
-  // 更新最后访问时间
-  await db.prepare(`UPDATE mailboxes SET last_accessed = ? WHERE id = ?`).bind(now, result.id).run();
-  
+  const record = await getMailboxRecord(db, address);
+  return record ? toPublicMailbox(record) : null;
+}
+
+/**
+ * 更新邮箱设置（PIN密码、转发列表、Webhook）
+ */
+export async function updateMailboxSettings(
+  db: D1Database,
+  address: string,
+  params: UpdateMailboxSettingsParams
+): Promise<Mailbox | null> {
+  const existing = await getMailboxRecord(db, address);
+  if (!existing) return null;
+
+  const nextPasswordHash =
+    params.passwordHash === undefined ? existing.passwordHash || null : params.passwordHash;
+  const nextForwardTo =
+    params.forwardTo === undefined ? existing.forwardTo || [] : params.forwardTo;
+  const nextWebhookUrl =
+    params.webhookUrl === undefined ? existing.webhookUrl || '' : params.webhookUrl || '';
+
+  await db
+    .prepare(
+      `UPDATE mailboxes SET password_hash = ?, forward_to = ?, webhook_url = ? WHERE id = ?`
+    )
+    .bind(nextPasswordHash, JSON.stringify(nextForwardTo), nextWebhookUrl, existing.id)
+    .run();
+
   return {
-    id: result.id as string,
-    address: result.address as string,
-    createdAt: result.created_at as number,
-    expiresAt: result.expires_at as number,
-    ipAddress: result.ip_address as string,
-    lastAccessed: now,
+    ...toPublicMailbox(existing),
+    isProtected: Boolean(nextPasswordHash),
+    forwardTo: nextForwardTo,
+    webhookUrl: nextWebhookUrl,
   };
+}
+
+/**
+ * 简单滑动窗口速率限制（基于 D1）
+ */
+export async function checkRateLimit(
+  db: D1Database,
+  key: string,
+  limit: number,
+  windowSeconds: number
+): Promise<{ allowed: boolean; retryAfter: number }> {
+  const now = getCurrentTimestamp();
+  const row = await db
+    .prepare(`SELECT count, window_start FROM rate_limits WHERE key = ?`)
+    .bind(key)
+    .first();
+
+  if (!row || now - (row.window_start as number) >= windowSeconds) {
+    await db
+      .prepare(
+        `INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, window_start = ?`
+      )
+      .bind(key, now, now)
+      .run();
+    return { allowed: true, retryAfter: 0 };
+  }
+
+  const currentCount = row.count as number;
+  const windowStart = row.window_start as number;
+
+  if (currentCount >= limit) {
+    const retryAfter = Math.max(1, windowSeconds - (now - windowStart));
+    return { allowed: false, retryAfter };
+  }
+
+  await db
+    .prepare(`UPDATE rate_limits SET count = count + 1 WHERE key = ?`)
+    .bind(key)
+    .run();
+  return { allowed: true, retryAfter: 0 };
+}
+
+/**
+ * 检查当前是否已超出速率限制（不增加计数）
+ */
+export async function getRateLimitStatus(
+  db: D1Database,
+  key: string,
+  limit: number,
+  windowSeconds: number
+): Promise<{ allowed: boolean; retryAfter: number }> {
+  const now = getCurrentTimestamp();
+  const row = await db
+    .prepare(`SELECT count, window_start FROM rate_limits WHERE key = ?`)
+    .bind(key)
+    .first();
+
+  if (!row || now - (row.window_start as number) >= windowSeconds) {
+    return { allowed: true, retryAfter: 0 };
+  }
+
+  const currentCount = row.count as number;
+  const windowStart = row.window_start as number;
+  if (currentCount >= limit) {
+    return { allowed: false, retryAfter: Math.max(1, windowSeconds - (now - windowStart)) };
+  }
+  return { allowed: true, retryAfter: 0 };
+}
+
+/**
+ * 重置速率限制记录
+ */
+export async function resetRateLimit(db: D1Database, key: string): Promise<void> {
+  await db.prepare(`DELETE FROM rate_limits WHERE key = ?`).bind(key).run();
+}
+
+/**
+ * 清理过期的速率限制记录
+ */
+export async function cleanupRateLimits(db: D1Database): Promise<number> {
+  const cutoff = getCurrentTimestamp() - 3600;
+  const result = await db
+    .prepare(`DELETE FROM rate_limits WHERE window_start < ?`)
+    .bind(cutoff)
+    .run();
+  return result.meta?.changes || 0;
 }
 
 /**
@@ -124,12 +342,47 @@ export async function getMailboxes(db: D1Database, ipAddress: string): Promise<M
 }
 
 /**
+ * 延长邮箱有效期（从当前时间起延长指定小时数）
+ */
+export async function extendMailbox(db: D1Database, address: string, hours = 24): Promise<Mailbox | null> {
+  const now = getCurrentTimestamp();
+  const normalizedAddress = address.trim().toLowerCase();
+  const existing = await getMailbox(db, normalizedAddress);
+  if (!existing) return null;
+
+  const newExpiresAt = now + hours * 60 * 60;
+  await db
+    .prepare(`UPDATE mailboxes SET expires_at = ?, last_accessed = ? WHERE id = ?`)
+    .bind(newExpiresAt, now, existing.id)
+    .run();
+
+  return {
+    ...existing,
+    expiresAt: newExpiresAt,
+    lastAccessed: now,
+  };
+}
+
+/**
  * 删除邮箱
  * @param db 数据库实例
  * @param address 邮箱地址
  */
 export async function deleteMailbox(db: D1Database, address: string): Promise<void> {
-  await db.prepare(`DELETE FROM mailboxes WHERE address = ?`).bind(address).run();
+  const normalizedAddress = address.trim().toLowerCase();
+  const mailbox = await db.prepare(`SELECT id FROM mailboxes WHERE address = ?`).bind(normalizedAddress).first();
+
+  if (mailbox && mailbox.id) {
+    const emails = await db.prepare(`SELECT id FROM emails WHERE mailbox_id = ?`).bind(mailbox.id).all();
+    if (emails.results && emails.results.length > 0) {
+      for (const row of emails.results) {
+        await cleanupAttachments(db, row.id as string);
+      }
+      await db.prepare(`DELETE FROM emails WHERE mailbox_id = ?`).bind(mailbox.id).run();
+    }
+  }
+
+  await db.prepare(`DELETE FROM mailboxes WHERE address = ?`).bind(normalizedAddress).run();
 }
 
 /**
@@ -223,27 +476,33 @@ export async function cleanupExpiredMailboxes(db: D1Database): Promise<number> {
  */
 export async function cleanupExpiredMails(db: D1Database): Promise<number> {
   const now = getCurrentTimestamp();
-  const oneDayAgo = now - 24 * 60 * 60; // 24小时前的时间戳（秒）
-  
-  // 获取过期邮件的ID列表
-  const expiredEmails = await db.prepare(`SELECT id FROM emails WHERE received_at <= ?`).bind(oneDayAgo).all();
-  
+
+  // Only delete emails belonging to missing or expired mailboxes
+  const expiredEmails = await db
+    .prepare(
+      `SELECT e.id FROM emails e WHERE NOT EXISTS (SELECT 1 FROM mailboxes m WHERE m.id = e.mailbox_id AND m.expires_at > ?)`
+    )
+    .bind(now)
+    .all();
+
   if (expiredEmails.results && expiredEmails.results.length > 0) {
     const emailIds = expiredEmails.results.map(row => row.id as string);
     console.log(`找到 ${emailIds.length} 封过期邮件，准备清理...`);
-    
-    // 清理每封邮件的附件
+
     for (const emailId of emailIds) {
       await cleanupAttachments(db, emailId);
     }
   }
-  
-  // 删除过期邮件（会级联删除附件）
-  const result = await db.prepare(`DELETE FROM emails WHERE received_at <= ?`).bind(oneDayAgo).run();
-  
-  // 清理可能存在的孤立附件
+
+  const result = await db
+    .prepare(
+      `DELETE FROM emails WHERE NOT EXISTS (SELECT 1 FROM mailboxes m WHERE m.id = emails.mailbox_id AND m.expires_at > ?)`
+    )
+    .bind(now)
+    .run();
+
   await cleanupOrphanedAttachments(db);
-  
+
   return result.meta?.changes || 0;
 }
 
@@ -430,7 +689,7 @@ export async function saveAttachment(db: D1Database, params: SaveAttachmentParam
  * @returns 邮件列表
  */
 export async function getEmails(db: D1Database, mailboxId: string): Promise<EmailListItem[]> {
-  const results = await db.prepare(`SELECT id, mailbox_id, from_address, from_name, to_address, subject, received_at, has_attachments, is_read FROM emails WHERE mailbox_id = ? ORDER BY received_at DESC`).bind(mailboxId).all();
+  const results = await db.prepare(`SELECT id, mailbox_id, from_address, from_name, to_address, subject, SUBSTR(COALESCE(text_content, ''), 1, 500) AS text_preview, received_at, has_attachments, is_read FROM emails WHERE mailbox_id = ? ORDER BY received_at DESC`).bind(mailboxId).all();
   
   if (!results.results) return [];
   
@@ -441,6 +700,7 @@ export async function getEmails(db: D1Database, mailboxId: string): Promise<Emai
     fromName: result.from_name as string,
     toAddress: result.to_address as string,
     subject: result.subject as string,
+    textPreview: (result.text_preview as string) || '',
     receivedAt: result.received_at as number,
     hasAttachments: !!result.has_attachments,
     isRead: !!result.is_read,

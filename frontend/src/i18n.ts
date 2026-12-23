@@ -2,35 +2,44 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 
-// 导入翻译文件
-import zhCN from '../i18n/locales/zh-CN.json';
+import vi from '../i18n/locales/vi.json';
 import en from '../i18n/locales/en.json';
+import zhCN from '../i18n/locales/zh-CN.json';
 
-// 配置i18next
 i18n
-  // 检测用户语言
   .use(LanguageDetector)
-  // 将i18n实例传递给react-i18next
   .use(initReactI18next)
-  // 初始化i18next
   .init({
     resources: {
-      'zh-CN': {
-        translation: zhCN,
+      vi: {
+        translation: vi,
       },
       en: {
         translation: en,
       },
+      'zh-CN': {
+        translation: zhCN,
+      },
     },
-    fallbackLng: 'zh-CN',
+    fallbackLng: 'vi',
+    supportedLngs: ['vi', 'en', 'zh-CN'],
     debug: import.meta.env.MODE === 'development',
     interpolation: {
-      escapeValue: false, // 不转义HTML
+      escapeValue: false,
     },
     detection: {
-      order: ['navigator', 'htmlTag', 'path', 'localStorage'],
+      order: ['localStorage', 'querystring'],
       caches: ['localStorage'],
     },
   });
 
-export default i18n; 
+const syncDocumentLang = (lng: string) => {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lng || 'vi';
+  }
+};
+
+syncDocumentLang(i18n.resolvedLanguage || i18n.language || 'vi');
+i18n.on('languageChanged', syncDocumentLang);
+
+export default i18n;

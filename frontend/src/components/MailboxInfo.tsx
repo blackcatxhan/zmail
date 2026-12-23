@@ -14,12 +14,12 @@ const MailboxInfo: React.FC<MailboxInfoProps> = ({
   autoRefresh,
   onToggleAutoRefresh
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   
   const formatDate = (timestamp: number) => {
     const date = new Date(timestamp * 1000);
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language || 'vi', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 interface SEOProps {
   title?: string;
@@ -8,78 +9,80 @@ interface SEOProps {
   ogImage?: string;
   ogType?: string;
   twitterCard?: string;
+  unreadCount?: number;
 }
 
 const SEO: React.FC<SEOProps> = ({
-  title = 'ZMAIL-24小时匿名邮箱',
-  description = '创建临时邮箱地址，接收邮件，无需注册，保护您的隐私安全',
-  keywords = '临时邮箱,匿名邮箱,一次性邮箱,隐私保护,电子邮件,ZMAIL',
+  title,
+  description,
+  keywords,
   ogImage = '/og-image.jpg',
   ogType = 'website',
   twitterCard = 'summary_large_image',
+  unreadCount = 0,
 }) => {
+  const { t } = useTranslation();
   const location = useLocation();
-  const url = `https://mail.mdzz.uk${location.pathname}`;
-  const fullTitle = `${title} | 创建临时邮箱地址，接收邮件，无需注册，保护您的隐私安全`;
+
+  const resolvedTitle = title || t('seo.title');
+  const resolvedDescription = description || t('seo.description');
+  const resolvedKeywords = keywords || t('seo.keywords');
+  const url = `${window.location.origin}${location.pathname}`;
+  const baseTitle = `${resolvedTitle} | ${t('seo.titleSuffix')}`;
+  const fullTitle = unreadCount > 0 ? `(${unreadCount}) ${baseTitle}` : baseTitle;
 
   useEffect(() => {
-    // 更新页面标题
     document.title = fullTitle;
-    
-    // 更新元标签
+
     const metaTags = {
-      'description': description,
-      'keywords': keywords,
+      description: resolvedDescription,
+      keywords: resolvedKeywords,
     };
-    
+
     const ogTags = {
-      'og:title': title,
-      'og:description': description,
+      'og:title': resolvedTitle,
+      'og:description': resolvedDescription,
       'og:url': url,
       'og:type': ogType,
       'og:image': ogImage,
     };
-    
+
     const twitterTags = {
-      'twitter:title': title,
-      'twitter:description': description,
+      'twitter:title': resolvedTitle,
+      'twitter:description': resolvedDescription,
       'twitter:url': url,
       'twitter:card': twitterCard,
       'twitter:image': ogImage,
     };
-    
-    // 更新常规元标签
+
     Object.entries(metaTags).forEach(([name, content]) => {
-      let element = document.querySelector(`meta[name="${name}"]`);
+      const element = document.querySelector(`meta[name="${name}"]`);
       if (element) {
         element.setAttribute('content', content);
       }
     });
-    
-    // 更新Open Graph标签
+
     Object.entries(ogTags).forEach(([property, content]) => {
-      let element = document.querySelector(`meta[property="${property}"]`);
+      const element = document.querySelector(`meta[property="${property}"]`);
       if (element) {
         element.setAttribute('content', content);
       }
     });
-    
-    // 更新Twitter标签
+
     Object.entries(twitterTags).forEach(([property, content]) => {
-      let element = document.querySelector(`meta[property="${property}"]`);
+      const element = document.querySelector(`meta[property="${property}"]`);
       if (element) {
         element.setAttribute('content', content);
       }
     });
-    
-    // 更新规范链接
-    let canonicalLink = document.querySelector('link[rel="canonical"]');
+
+    const canonicalLink = document.querySelector('link[rel="canonical"]');
     if (canonicalLink) {
       canonicalLink.setAttribute('href', url);
     }
-  }, [fullTitle, description, keywords, url, title, ogType, ogImage, twitterCard]);
+  }, [fullTitle, resolvedDescription, resolvedKeywords, url, resolvedTitle, ogType, ogImage, twitterCard]);
 
-  return null; // 这个组件不渲染任何内容
+  return null;
 };
 
-export default SEO; 
+export default SEO;

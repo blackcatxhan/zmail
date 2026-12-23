@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { createRandomMailbox, createCustomMailbox } from '../utils/api';
 
 interface CreateMailboxFormProps {
   onMailboxCreated: (address: string) => void;
@@ -15,8 +16,7 @@ const CreateMailboxForm: React.FC<CreateMailboxFormProps> = ({ onMailboxCreated 
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const errorTimeoutRef = useRef<number | null>(null);
   const successTimeoutRef = useRef<number | null>(null);
-  
-  // 清除提示的定时器
+
   useEffect(() => {
     return () => {
       if (errorTimeoutRef.current) {
@@ -27,144 +27,88 @@ const CreateMailboxForm: React.FC<CreateMailboxFormProps> = ({ onMailboxCreated 
       }
     };
   }, []);
-  
-  const handleCreateRandom = async () => {
-    try {
-      // 清除之前的错误和成功信息
-      setErrorMessage(null);
-      setSuccessMessage(null);
-      
-      setIsLoading(true);
-      const response = await fetch('/api/mailboxes', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          expiresInHours,
-        }),
-      });
-      
-      if (!response.ok) {
-        throw new Error('Failed to create mailbox');
-      }
-      
-      const data = await response.json();
-      if (data.success) {
-        setSuccessMessage(t('mailbox.createSuccess'));
-        
-        // 2秒后调用回调函数
-        if (successTimeoutRef.current) {
-          window.clearTimeout(successTimeoutRef.current);
-        }
-        successTimeoutRef.current = window.setTimeout(() => {
-          onMailboxCreated(data.mailbox.address);
-        }, 2000);
-      } else {
-        throw new Error(data.error || 'Unknown error');
-      }
-    } catch (error) {
-      setErrorMessage(t('mailbox.createFailed'));
-      
-      // 3秒后清除错误信息
-      if (errorTimeoutRef.current) {
-        window.clearTimeout(errorTimeoutRef.current);
-      }
-      errorTimeoutRef.current = window.setTimeout(() => {
-        setErrorMessage(null);
-      }, 3000);
-    } finally {
-      setIsLoading(false);
+
+  const showTempError = (msg: string) => {
+    setErrorMessage(msg);
+    if (errorTimeoutRef.current) {
+      window.clearTimeout(errorTimeoutRef.current);
     }
+    errorTimeoutRef.current = window.setTimeout(() => {
+      setErrorMessage(null);
+    }, 3000);
   };
-  
-  const handleCreateCustom = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    // 清除之前的错误和成功信息
+
+  const handleCreateRandom = async () => {
     setErrorMessage(null);
     setSuccessMessage(null);
-    
-    if (!customAddress.trim()) {
-      setErrorMessage(t('mailbox.invalidAddress'));
-      
-      // 3秒后清除错误信息
-      if (errorTimeoutRef.current) {
-        window.clearTimeout(errorTimeoutRef.current);
-      }
-      errorTimeoutRef.current = window.setTimeout(() => {
-        setErrorMessage(null);
-      }, 3000);
-      return;
-    }
-    
+    setIsLoading(true);
+
     try {
-      setIsLoading(true);
-      const response = await fetch('/api/mailboxes', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          address: customAddress.trim(),
-          expiresInHours,
-        }),
-      });
-      
-      if (!response.ok) {
-        if (response.status === 400) {
-          setErrorMessage(t('mailbox.addressExists'));
-          
-          // 3秒后清除错误信息
-          if (errorTimeoutRef.current) {
-            window.clearTimeout(errorTimeoutRef.current);
-          }
-          errorTimeoutRef.current = window.setTimeout(() => {
-            setErrorMessage(null);
-          }, 3000);
-          return;
-        }
-        throw new Error('Failed to create mailbox');
-      }
-      
-      const data = await response.json();
-      if (data.success) {
+      const result = await createRandomMailbox(expiresInHours);
+      if (result.success && result.mailbox) {
         setSuccessMessage(t('mailbox.createSuccess'));
-        
-        // 2秒后调用回调函数
         if (successTimeoutRef.current) {
           window.clearTimeout(successTimeoutRef.current);
         }
         successTimeoutRef.current = window.setTimeout(() => {
-          onMailboxCreated(data.mailbox.address);
-        }, 2000);
+          onMailboxCreated(result.mailbox.address);
+        }, 1500);
       } else {
-        throw new Error(data.error || 'Unknown error');
+        showTempError(t('mailbox.createFailed'));
       }
-    } catch (error) {
-      setErrorMessage(t('mailbox.createFailed'));
-      
-      // 3秒后清除错误信息
-      if (errorTimeoutRef.current) {
-        window.clearTimeout(errorTimeoutRef.current);
-      }
-      errorTimeoutRef.current = window.setTimeout(() => {
-        setErrorMessage(null);
-      }, 3000);
+    } catch {
+      showTempError(t('mailbox.createFailed'));
     } finally {
       setIsLoading(false);
     }
   };
-  
+
+  const handleCreateCustom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    if (!customAddress.trim()) {
+      showTempError(t('mailbox.invalidAddress'));
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const result = await createCustomMailbox(customAddress, expiresInHours);
+      if (result.success && result.mailbox) {
+        setSuccessMessage(t('mailbox.createSuccess'));
+        if (successTimeoutRef.current) {
+          window.clearTimeout(successTimeoutRef.current);
+        }
+        successTimeoutRef.current = window.setTimeout(() => {
+          onMailboxCreated(result.mailbox.address);
+        }, 1500);
+      } else {
+        const errText = String(result.error || '').toLowerCase();
+        if (errText.includes('already exists') || errText.includes('已存在')) {
+          showTempError(t('mailbox.addressExists'));
+        } else if (errText.includes('invalid') || errText.includes('无效')) {
+          showTempError(t('mailbox.invalidAddress'));
+        } else {
+          showTempError(t('mailbox.createFailed'));
+        }
+      }
+    } catch {
+      showTempError(t('mailbox.createFailed'));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="border rounded-lg p-6">
-      {/* 错误和成功提示 */}
       {(errorMessage || successMessage) && (
         <div className={`p-3 mb-4 rounded-md ${errorMessage ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
           {errorMessage || successMessage}
         </div>
       )}
-      
+
       <div className="flex mb-6">
         <button
           type="button"
@@ -185,7 +129,7 @@ const CreateMailboxForm: React.FC<CreateMailboxFormProps> = ({ onMailboxCreated 
           {t('mailbox.createCustom')}
         </button>
       </div>
-      
+
       {isCustom ? (
         <form onSubmit={handleCreateCustom}>
           <div className="flex flex-col space-y-4">
@@ -222,4 +166,4 @@ const CreateMailboxForm: React.FC<CreateMailboxFormProps> = ({ onMailboxCreated 
   );
 };
 
-export default CreateMailboxForm; 
+export default CreateMailboxForm;
